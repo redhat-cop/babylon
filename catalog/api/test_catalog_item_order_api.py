@@ -21,7 +21,7 @@ from order_test_support import (
     make_session,
     submission,
 )
-from test_catalog_item_order_controller import MANAGER_POLICY, complete_claim_status
+from test_catalog_item_order_controller import MANAGER_POLICY
 
 USERS = {
     'alice': {'metadata': {'name': 'alice', 'uid': USER_UID}},

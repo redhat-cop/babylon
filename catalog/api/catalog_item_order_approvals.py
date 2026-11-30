@@ -69,8 +69,9 @@ class CachedManagerLookup:
         self.outage = None
 
     async def get_manager_data(self, email):
-        if self.outage is not None:
-            raise self.outage
+        outage = self.outage
+        if outage is not None:
+            raise outage
         cached = self.cache.get(email)
         if cached and cached[1] > self.clock():
             if isinstance(cached[0], ManagerLookupError):

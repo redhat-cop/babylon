@@ -13,7 +13,6 @@ from catalog_item_order_manager import (
     LOOKUP_NOT_FOUND,
     LOOKUP_UNAVAILABLE,
     MAX_MANAGER_LEVEL,
-    ManagerData,
     ManagerExemptions,
     ManagerLookupError,
     ReportingApiClient,

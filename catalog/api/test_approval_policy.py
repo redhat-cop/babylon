@@ -3,8 +3,9 @@ import filecmp
 import os
 import unittest
 
-import approval_policy
 from approval_policy import (
+    MAX_DEPTH,
+    canonical_json,
     ApprovalPolicyError,
     compile_approval_policy,
     evaluate_approval_policy,
@@ -13,6 +14,7 @@ from approval_policy import (
 )
 from order_test_support import REPO_ROOT, make_parameters
 
+API_COPY = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'approval_policy.py')
 CANONICAL_COPY = os.path.join(
     REPO_ROOT, 'client', 'python', 'babylon_async', 'src', 'babylon_async', 'approval_policy.py'
 )
@@ -75,7 +77,7 @@ class TestVendoredCopy(unittest.TestCase):
         if not os.path.exists(CANONICAL_COPY):
             self.skipTest('canonical client library module not present')
         self.assertTrue(
-            filecmp.cmp(approval_policy.__file__, CANONICAL_COPY, shallow=False),
+            filecmp.cmp(API_COPY, CANONICAL_COPY, shallow=False),
             'catalog/api/approval_policy.py must be identical to the client library copy',
         )
 
@@ -185,11 +187,11 @@ class TestCompile(unittest.TestCase):
         stored = copy.deepcopy(published)
         stored['rules'][0]['when']['value'] = 48
         self.assertEqual(load_published_policy(stored).digest, published['digest'])
-        self.assertEqual(approval_policy.canonical_json({'a': 2.0, 'b': [1.0, 1.5]}), '{"a":2,"b":[1,1.5]}')
+        self.assertEqual(canonical_json({'a': 2.0, 'b': [1.0, 1.5]}), '{"a":2,"b":[1,1.5]}')
 
     def test_depth_and_size_limits(self):
         node = {'field': 'request.quantity', 'op': 'gt', 'value': 1}
-        for _ in range(approval_policy.MAX_DEPTH):
+        for _ in range(MAX_DEPTH):
             node = {'all': [node]}
         published = compile_approval_policy({'version': 'v1', 'rules': {'deep': {
             'when': node, 'require': 'manager', 'reason': 'x'}}})

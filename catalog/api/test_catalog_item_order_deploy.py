@@ -352,8 +352,8 @@ class TestHelm(unittest.TestCase):
         self.assertIn('order', verbs(user, 'workshops'))
         self.assertNotIn('order', verbs(user, 'selfpacedlabs'), 'self-paced lab orders stay administrator-only')
         # Lifecycle actions and the flows kept on the direct path still work.
-        self.assertTrue({'patch', 'delete'} <= verbs(user, 'resourceclaims'))
-        self.assertTrue({'patch', 'delete'} <= verbs(user, 'workshopprovisions'))
+        self.assertLessEqual({'patch', 'delete'}, verbs(user, 'resourceclaims'))
+        self.assertLessEqual({'patch', 'delete'}, verbs(user, 'workshopprovisions'))
         self.assertIn('create', verbs(user, 'workshops'))
         self.assertIn('create', verbs(user, 'multiworkshops'))
 
@@ -363,7 +363,7 @@ class TestHelm(unittest.TestCase):
 
         admin = find(docs, 'ClusterRole', 'babylon-cluster-admin')[0]
         for resource in ('resourceclaims', 'workshops'):
-            self.assertTrue({'create', 'order'} <= verbs(admin, resource), resource)
+            self.assertLessEqual({'create', 'order'}, verbs(admin, resource), resource)
         self.assertIn('create', verbs(admin, 'workshopprovisions'))
 
 

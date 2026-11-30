@@ -160,4 +160,5 @@ class OrderNotifier:
             try:
                 await task
             except asyncio.CancelledError:
+                # Expected: the retry tasks were cancelled just above.
                 pass

@@ -31,7 +31,7 @@ from order_test_support import (
     make_session,
     submission,
 )
-from test_catalog_item_order_controller import MANAGER_POLICY, complete_claim_status
+from test_catalog_item_order_controller import MANAGER_POLICY
 
 with open(os.path.join(os.path.dirname(__file__), 'fixtures', 'reporting_api', 'user_with_hierarchy.json')) as f:
     REPORTING_USER = json.load(f)

@@ -269,6 +269,8 @@ class CatalogItemOrderController:
             try:
                 await self.kube.replace_order_status(order, updated)
             except KubeConflictError:
+                # The order changed since it was read; the next resync
+                # re-reads it and records completedAt then.
                 pass
             return False
         if now < completed_at + timedelta(seconds=parse_duration(self.config.retention)):

@@ -297,7 +297,7 @@ class TestApprovalGate(ControllerTestCase):
                 condition = next(c for c in order['status']['conditions'] if c['type'] == 'ApprovalSatisfied')
                 self.assertEqual(condition['reason'], 'InvalidDecision')
                 writes = self.kube.status_writes
-                order = await self.reconcile(order)
+                await self.reconcile(order)
                 self.assertEqual(self.kube.status_writes, writes, 'invalid decision must not churn status')
         self.assertEqual(self.kube.resources, {})
 
