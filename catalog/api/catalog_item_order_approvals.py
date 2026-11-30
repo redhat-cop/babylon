@@ -61,12 +61,25 @@ class CachedManagerLookup:
     lookup fails at once: a list request must not call an unavailable
     Reporting API (with its timeouts and retries) once per pending order."""
 
-    def __init__(self, lookup, ttl=60, clock=time.monotonic):
+    MAX_SHARED_ENTRIES = 5000
+
+    def __init__(self, lookup, ttl=60, clock=time.monotonic, cache=None):
+        """`cache` may be shared between list requests (results expire after
+        `ttl`); the outage short-circuit is always per request."""
         self.lookup = lookup
         self.ttl = ttl
         self.clock = clock
-        self.cache = {}
+        self.cache = {} if cache is None else cache
         self.outage = None
+
+    def _store(self, email, value):
+        now = self.clock()
+        if len(self.cache) >= self.MAX_SHARED_ENTRIES:
+            for key in [key for key, (_, expires) in self.cache.items() if expires <= now]:
+                del self.cache[key]
+            if len(self.cache) >= self.MAX_SHARED_ENTRIES:
+                self.cache.clear()
+        self.cache[email] = (value, now + self.ttl)
 
     async def get_manager_data(self, email):
         outage = self.outage
@@ -80,11 +93,13 @@ class CachedManagerLookup:
         try:
             data = await self.lookup.get_manager_data(email)
         except ManagerLookupError as exception:
-            self.cache[email] = (exception, self.clock() + self.ttl)
             if exception.reason == LOOKUP_UNAVAILABLE:
+                # Outages are not cached beyond this request.
                 self.outage = exception
+            else:
+                self._store(email, exception)
             raise
-        self.cache[email] = (data, self.clock() + self.ttl)
+        self._store(email, data)
         return data
 
 
@@ -130,12 +145,18 @@ def _is_pending(order):
 
 
 class ApprovalService:
-    def __init__(self, kube, manager_lookup, clock=utcnow):
+    # Reporting API results reused by list requests in this process, so
+    # frequent small lists (such as the navigation's pending check) do not
+    # look up every requester each time. Decisions always use a fresh lookup.
+    LIST_LOOKUP_TTL = 300
+
+    def __init__(self, kube, manager_lookup, clock=utcnow, list_lookup_cache=None):
         """manager_lookup provides `async get_manager_data(email)`; it is called
         fresh for every decision and may be cached for review and listing."""
         self.kube = kube
         self.manager_lookup = manager_lookup
         self.clock = clock
+        self.list_lookup_cache = {} if list_lookup_cache is None else list_lookup_cache
 
     async def _find(self, uid):
         for order in await self.kube.list_orders():
@@ -215,10 +236,13 @@ class ApprovalService:
             (order for order in await self.kube.list_orders() if selected(order)),
             key=requested_at, reverse=state != LIST_STATE_PENDING,
         )
-        lookup = CachedManagerLookup(self.manager_lookup)
+        lookup = CachedManagerLookup(self.manager_lookup, ttl=self.LIST_LOOKUP_TTL, cache=self.list_lookup_cache)
         eligible = []
         incomplete = False
         for order in pending:
+            # One more than the page is enough to know whether there is a next page.
+            if len(eligible) > offset + limit:
+                break
             try:
                 authority = await self._authority(order, user_name, session, lookup)
             except ApprovalApiError as exception:

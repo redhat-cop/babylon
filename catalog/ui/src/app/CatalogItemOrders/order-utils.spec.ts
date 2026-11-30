@@ -7,11 +7,13 @@ import {
   getReviewStatus,
   isOrderActive,
   newOrderPath,
+  openOrdersForNamespace,
   orderDestination,
   placingPagePath,
   orderResourceLinks,
   safeParameters,
   usesOrderApi,
+  visibleOrders,
 } from './order-utils';
 import type { OrderFormInput } from './order-utils';
 import type { CatalogItemOrder } from './types';
@@ -236,7 +238,6 @@ test('newOrderPath opens the order form for the same catalog item', () => {
 
 describe('visibleOrders', () => {
   test('lists only orders for which approval was requested, newest first', () => {
-    const { visibleOrders } = jest.requireActual('./OrdersList');
     const orders = [
       order({ uid: 'a', submittedAt: '2026-11-15T00:00:00Z', approval: { state: 'Approved', requestedAt: 'x' } }),
       order({ uid: 'b', submittedAt: '2026-11-17T00:00:00Z', approval: { state: 'NotRequired' } }),
@@ -244,6 +245,20 @@ describe('visibleOrders', () => {
       order({ uid: 'd', submittedAt: '2026-11-18T00:00:00Z', phase: 'Submitted' }),
     ];
     expect(visibleOrders(orders).map((o: CatalogItemOrder) => o.uid)).toEqual(['c', 'a']);
+  });
+});
+
+describe('openOrdersForNamespace', () => {
+  test('lists in-progress orders that needed approval in the namespace shown on My Services', () => {
+    const requested = { state: 'Pending' as const, requestedAt: 'x' };
+    const orders = [
+      order({ uid: 'pending', approval: requested }),
+      order({ uid: 'other-namespace', namespace: 'user-other', approval: requested }),
+      order({ uid: 'denied', phase: 'Denied', approval: { state: 'Denied', requestedAt: 'x' } }),
+      order({ uid: 'no-approval', phase: 'Approved', approval: { state: 'NotRequired' } }),
+      order({ uid: 'blocked', phase: 'Blocked', approval: requested, blocked: { reason: 'OrderingBlocked', recoverable: true } }),
+    ];
+    expect(openOrdersForNamespace(orders, 'user-test').map((o) => o.uid).sort()).toEqual(['blocked', 'pending']);
   });
 });
 

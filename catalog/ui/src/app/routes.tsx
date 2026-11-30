@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import type { IAppRoute } from './types';
 import AppLayout from './AppLayout/AppLayout';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -9,7 +9,11 @@ const Dashboard = React.lazy(() => import('@app/Dashboard'));
 const CatalogRedirections = React.lazy(() => import('@app/Catalog/CatalogRedirections'));
 const CatalogItemForm = React.lazy(() => import('@app/Catalog/CatalogItemForm'));
 const Services = React.lazy(() => import('@app/Services/Services'));
-const OrdersList = React.lazy(() => import('@app/CatalogItemOrders/OrdersList'));
+const OrdersRedirect = React.lazy(async () => ({
+  default: function OrdersRedirect() {
+    return <Navigate to="/services" replace />;
+  },
+}));
 const OrderDetail = React.lazy(() => import('@app/CatalogItemOrders/OrderDetail'));
 const OrderPlacing = React.lazy(() => import('@app/CatalogItemOrders/OrderPlacing'));
 const ManagerApprovals = React.lazy(() => import('@app/CatalogItemOrders/ApprovalsPage'));
@@ -119,10 +123,11 @@ const appRoutes: IAppRoute[] = [
     path: '/orders/:namespace/:name',
     title: 'Babylon | Order',
   },
+  // Orders in progress are listed with the services on My Services.
   {
-    component: OrdersList,
+    component: OrdersRedirect,
     path: '/orders',
-    title: 'Babylon | My Orders',
+    title: 'Babylon | My Services',
   },
   {
     component: ManagerApprovals,

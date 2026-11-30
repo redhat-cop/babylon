@@ -235,6 +235,30 @@ export function getOrderStatus(order: CatalogItemOrder): OrderStatus {
   }
 }
 
+/** Refresh interval for views of orders that can still change. */
+export const ACTIVE_REFRESH_MS = 8000;
+
+/**
+ * Orders shown to the requester: those for which manager approval was
+ * requested. Orders that need no approval (or are still being evaluated) go
+ * straight to the created service and are never listed.
+ */
+export function visibleOrders(orders: CatalogItemOrder[]): CatalogItemOrder[] {
+  return orders
+    .filter((order) => Boolean(order.approval?.requestedAt))
+    .sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
+}
+
+/**
+ * Orders listed with the services of a namespace on My Services: they needed
+ * approval and are still in progress (pending, blocked, or approved while the
+ * service is being created). Finished orders are not listed; their service,
+ * workshop or lab appears instead once it exists.
+ */
+export function openOrdersForNamespace(orders: CatalogItemOrder[], namespace: string): CatalogItemOrder[] {
+  return visibleOrders(orders).filter((order) => order.namespace === namespace && isOrderActive(order));
+}
+
 /** Orders that can still change on their own; their views refresh automatically. */
 export function isOrderActive(order: Pick<CatalogItemOrder, 'phase' | 'attempts'>): boolean {
   if (TERMINAL_PHASES.includes(order.phase)) return false;

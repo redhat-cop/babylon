@@ -30,6 +30,7 @@ import { cancelCatalogItemOrder, orderFetcher, toOrderApiError } from './catalog
 import type { OrderApiError } from './catalog-item-order-api';
 import type { CatalogItemOrder } from './types';
 import {
+  ACTIVE_REFRESH_MS,
   approvalReasons,
   describeSchedule,
   effectiveSchedule,
@@ -46,7 +47,6 @@ import OrderStatusLabel from './OrderStatusLabel';
 import OrderTime from './OrderTime';
 import CatalogItemName from './CatalogItemName';
 import ConfirmActionModal from './ConfirmActionModal';
-import { ACTIVE_REFRESH_MS } from './OrdersList';
 
 type ActionError = { title: string; message: string; variant: 'danger' | 'warning' };
 
@@ -187,7 +187,13 @@ const OrderDetailContent: React.FC<{ namespace: string; name: string }> = ({ nam
 
       <PageSection hasBodyWrapper={false}>
         <Breadcrumb>
-          <BreadcrumbItem render={({ className }) => <Link to="/orders" className={className}>Orders</Link>} />
+          <BreadcrumbItem
+            render={({ className }) => (
+              <Link to={`/services/${order.namespace}`} className={className}>
+                My Services
+              </Link>
+            )}
+          />
           <BreadcrumbItem isActive>{order.name}</BreadcrumbItem>
         </Breadcrumb>
         <Split hasGutter style={{ alignItems: 'center' }}>

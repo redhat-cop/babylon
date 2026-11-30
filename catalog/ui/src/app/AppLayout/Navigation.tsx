@@ -6,6 +6,7 @@ import useWhatsNew from '@app/WhatsNew/useWhatsNew';
 import useWhatsNewNotification from '@app/WhatsNew/useWhatsNewNotification';
 import useSession from '@app/utils/useSession';
 import useInterfaceConfig from '@app/utils/useInterfaceConfig';
+import useOrderNavigation from '@app/CatalogItemOrders/useOrderNavigation';
 
 
 const ExactNavLink = ({ children, to, className, ...props }: LinkProps) => {
@@ -35,6 +36,13 @@ const Navigation: React.FC = () => {
   function locationStartsWith(str: string): boolean {
     return location.pathname.startsWith(str);
   }
+
+  // Approvals are shown only when there is something to decide, and while the
+  // user is on those pages (for example from an email link). Orders in
+  // progress are listed with the services on My Services.
+  const { hasPendingApprovals } = useOrderNavigation();
+  const showApprovals = hasPendingApprovals || locationStartsWith('/approvals');
+  const showAdminApprovals = hasPendingApprovals || locationStartsWith('/admin/approvals');
 
   const catalogNavigation = (
     <NavExpandable title="Explore Content" isExpanded={true}>
@@ -94,38 +102,32 @@ const Navigation: React.FC = () => {
   );
 
   const serviceNavigation = userNamespace ? (
-    <NavExpandable title="My Services" isExpanded={true}>
-      <NavItem>
-        <NavLink
-          to={`/services/${userNamespace.name}`}
-          className={
-            location.pathname.match(/\/services\/[a-zA-Z0-9_.-]/) ||
-            location.pathname.match(/\/workshops\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/) ||
-            location.pathname.match(/\/selfpacedlabs\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/)
-              ? 'pf-m-current'
-              : ''
-          }
-        >
-          Services
-        </NavLink>
-      </NavItem>
-      <NavItem>
-        <NavLink to="/orders" className={locationStartsWith('/orders') ? 'pf-m-current' : ''}>
-          Orders
-        </NavLink>
-      </NavItem>
-    </NavExpandable>
+    <NavItem>
+      <NavLink
+        to={`/services/${userNamespace.name}`}
+        className={
+          location.pathname.match(/\/services\/[a-zA-Z0-9_.-]/) ||
+          location.pathname.match(/\/workshops\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/) ||
+          location.pathname.match(/\/selfpacedlabs\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/) ||
+          location.pathname.startsWith('/orders/')
+            ? 'pf-m-current'
+            : ''
+        }
+      >
+        My Services
+      </NavLink>
+    </NavItem>
   ) : null;
 
-  // Anyone can be a manager, so the panel is offered to every user; the API
-  // returns only the requests the signed-in user is authorized to review.
-  const approvalsNavigation = (
+  // Anyone can be a manager; the API returns only the requests the signed-in
+  // user is authorized to review, so the entry appears when there is one.
+  const approvalsNavigation = showApprovals ? (
     <NavItem>
       <NavLink to="/approvals" className={locationStartsWith('/approvals') ? 'pf-m-current' : ''}>
         Approvals
       </NavLink>
     </NavItem>
-  );
+  ) : null;
 
   const whiteGloveNavigation = userNamespace && white_glove_enabled ? (
     <NavItem>
@@ -262,11 +264,13 @@ const Navigation: React.FC = () => {
           Multi-Workshops
         </ExactNavLink>
       </NavItem>
-      <NavItem>
-        <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
-          Order Approvals
-        </ExactNavLink>
-      </NavItem>
+      {showAdminApprovals ? (
+        <NavItem>
+          <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
+            Order Approvals
+          </ExactNavLink>
+        </NavItem>
+      ) : null}
       <NavItem>
         <ExactNavLink
           className={locationStartsWith('/admin/system-status') ? 'pf-m-current' : ''}

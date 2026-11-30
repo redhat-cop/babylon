@@ -2372,6 +2372,10 @@ async def handle_catalog_item_order_request(request, operation, audit_event=None
     return web.json_response(data, status=status)
 
 
+# Reporting API results shared by approval list requests in this worker.
+approval_list_lookup_cache = {}
+
+
 def catalog_item_order_approval_service():
     return ApprovalService(
         kube=KubeOrderClient(
@@ -2380,6 +2384,7 @@ def catalog_item_order_approval_service():
             system_status_configmap=system_status_configmap_name,
         ),
         manager_lookup=ReportingApiClient(reporting_api, reporting_api_authorization_token),
+        list_lookup_cache=approval_list_lookup_cache,
     )
 
 

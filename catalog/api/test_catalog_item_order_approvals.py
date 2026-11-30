@@ -67,6 +67,7 @@ class ApprovalTestCase(unittest.IsolatedAsyncioTestCase):
         self.kube = FakeKube()
         grant_default_access(self.kube)
         self.lookup = FakeManagerLookup()
+        self.list_lookup_cache = {}
         self.config = ControllerConfig(catalog_base_url='https://catalog.example.com')
         self.controller = CatalogItemOrderController(self.kube, self.config, clock=self.clock, manager_resolver=self.lookup)
         self.item = self.kube.add_catalog_item(make_catalog_item(raw_policy=MANAGER_POLICY))
@@ -84,7 +85,8 @@ class ApprovalTestCase(unittest.IsolatedAsyncioTestCase):
         for target, value in (
             ('get_proxy_user', get_proxy_user),
             ('get_user_session', get_user_session),
-            ('catalog_item_order_approval_service', lambda: ApprovalService(self.kube, self.lookup, clock=self.clock)),
+            ('catalog_item_order_approval_service', lambda: ApprovalService(
+                self.kube, self.lookup, clock=self.clock, list_lookup_cache=self.list_lookup_cache)),
             ('audit_log', lambda *args, **kwargs: None),
         ):
             patcher = patch.object(catalog_app, target, value)
@@ -134,6 +136,34 @@ class TestApprovalListSafety(ApprovalTestCase):
         self.assertEqual(listed.get('notes'), 'visible')
         status, review = await self.call('GET', f"{APPROVALS}/{order['metadata']['uid']}")
         self.assertEqual(review['parameters'], listed, 'list and review hide the same parameters')
+
+    async def test_pending_check_stops_at_the_first_eligible_request(self):
+        for index in range(3):
+            await self.pending_order(key=f"key-early-{index}")
+        original = ApprovalService._authority
+        checked = []
+
+        async def counting(service, *args, **kwargs):
+            checked.append(1)
+            return await original(service, *args, **kwargs)
+
+        with patch.object(ApprovalService, '_authority', counting):
+            status, data = await self.call('GET', f"{APPROVALS}?state=pending&limit=1")
+        self.assertEqual(status, 200, data)
+        self.assertEqual(len(data['items']), 1)
+        self.assertIn('continue', data)
+        self.assertEqual(len(checked), 2, 'one request beyond the page is enough to know there are more')
+
+    async def test_list_lookups_are_reused_across_requests_but_decisions_look_up_again(self):
+        order = await self.pending_order()
+        self.lookup.calls.clear()
+        for _ in range(3):
+            status, data = await self.call('GET', APPROVALS)
+            self.assertEqual((status, len(data['items'])), (200, 1))
+        self.assertEqual(len(self.lookup.calls), 1)
+        status, _ = await self.decide(order)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(self.lookup.calls), 2, 'decisions always use a fresh lookup')
 
     async def test_list_stops_calling_an_unavailable_reporting_api(self):
         from catalog_item_order import Requester
@@ -485,6 +515,11 @@ class TestReviewAndList(ApprovalTestCase):
         self.assertEqual(data['items'], [], 'requesters never see their own orders as reviewable')
 
         self.lookup.error = ManagerLookupError(LOOKUP_UNAVAILABLE, 'down')
+        # Relationships looked up in the last few minutes still list the requests...
+        status, data = await self.call('GET', APPROVALS)
+        self.assertEqual((len(data['items']), data['incomplete']), (2, False))
+        # ...and once they expire, an outage leaves the list empty and incomplete.
+        self.list_lookup_cache.clear()
         status, data = await self.call('GET', APPROVALS)
         self.assertEqual((data['items'], data['incomplete']), ([], True))
         for query, code in (('limit=0', 'invalid_limit'), ('limit=x', 'invalid_limit'), ('continue=%%%', 'invalid_continue')):
