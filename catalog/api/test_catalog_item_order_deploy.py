@@ -311,7 +311,12 @@ class TestHelm(unittest.TestCase):
                     'catalogitemorders': ['get', 'list', 'watch'],
                 })
         for role in find(docs, 'ClusterRole'):
-            if role['metadata']['name'] in ('babylon-cluster-reader', 'babylon-cluster-admin', 'babylon-notifier'):
+            # The catalog API and order controller service account roles are
+            # checked exactly in TestMainChart.
+            if role['metadata']['name'] in (
+                'babylon-cluster-reader', 'babylon-cluster-admin', 'babylon-notifier',
+                'babylon-catalog-api', 'babylon-catalog-order-controller',
+            ):
                 continue
             with self.subTest(role=role['metadata']['name']):
                 self.assertEqual(order_rules(role), {}, 'users must not write or read orders directly')
@@ -360,6 +365,91 @@ class TestHelm(unittest.TestCase):
         for resource in ('resourceclaims', 'workshops'):
             self.assertTrue({'create', 'order'} <= verbs(admin, resource), resource)
         self.assertIn('create', verbs(admin, 'workshopprovisions'))
+
+
+
+MAIN = ('--set', 'environmentLevel=dev', '--set', 'ingressDomain=apps.example.com')
+
+
+def controller_env(deployment):
+    return {
+        e['name']: e.get('value', (e.get('valueFrom') or {}).get('secretKeyRef', {}).get('name'))
+        for e in deployment['spec']['template']['spec']['containers'][0]['env']
+    }
+
+
+@unittest.skipUnless(HELM, 'helm is not installed')
+class TestMainChart(unittest.TestCase):
+    """The main chart (helm/) is what rhpds/infra deploys; it has its own catalog
+    templates, separate from the standalone catalog/helm chart."""
+
+    def test_deploys_the_order_controller_with_least_privilege(self):
+        docs = helm_template('helm', *MAIN, '--set', 'catalogItemOrders.controller.approvalExpiresAfter=48h')
+        api_role = find(docs, 'ClusterRole', 'babylon-catalog-api')[0]
+        self.assertEqual(order_rules(api_role), {
+            'catalogitemorders': ['create', 'get', 'list'],
+            'catalogitemorders/status': ['get', 'update'],
+        })
+        controller_role = find(docs, 'ClusterRole', 'babylon-catalog-order-controller')[0]
+        self.assertEqual(order_rules(controller_role), {
+            'catalogitemorders': ['delete', 'get', 'list', 'watch'],
+            'catalogitemorders/status': ['get', 'update'],
+        })
+        for rule in controller_role['rules']:
+            self.assertNotIn('*', rule['verbs'])
+            self.assertNotIn('*', rule['resources'])
+        binding = find(docs, 'ClusterRoleBinding', 'babylon-catalog-order-controller')[0]
+        self.assertEqual(binding['subjects'], [{
+            'kind': 'ServiceAccount', 'name': 'babylon-catalog-order-controller', 'namespace': 'babylon-catalog',
+        }])
+        role = find(docs, 'Role', 'babylon-catalog-order-controller')[0]
+        self.assertEqual((role['metadata']['namespace'], role['rules'][0]['resourceNames']),
+                         ('babylon-catalog', ['babylon-system-status']))
+
+        deployment = find(docs, 'Deployment', 'babylon-catalog-order-controller')[0]
+        self.assertEqual(deployment['metadata']['namespace'], 'babylon-catalog')
+        pod = deployment['spec']['template']['spec']
+        container = pod['containers'][0]
+        self.assertEqual(pod['serviceAccountName'], 'babylon-catalog-order-controller')
+        self.assertEqual(container['command'], ['python3', '/opt/app-root/src/catalog_item_order_controller.py'])
+        api = find(docs, 'Deployment', 'babylon-catalog-api')[0]
+        self.assertEqual(container['image'], api['spec']['template']['spec']['containers'][0]['image'])
+        env = controller_env(deployment)
+        self.assertEqual(env['CATALOG_BASE_URL'], 'https://babylon-catalog.apps.example.com')
+        self.assertEqual(env['SALESFORCE_AUTHORIZATION_TOKEN'], 'salesforce-api')
+        self.assertEqual(env['ORDER_APPROVAL_EXPIRES_AFTER'], '48h')
+        self.assertEqual(env['ORDER_RETENTION'], '30d')
+        self.assertEqual(env['ORDER_MANAGER_EXEMPTION_MAX_LEVEL'], '5')
+        self.assertFalse(container['securityContext']['allowPrivilegeEscalation'])
+
+    def test_follows_the_interface_route_image_and_overrides(self):
+        docs = helm_template(
+            'helm', *MAIN,
+            '--set', 'catalog.interfaces.babylon-catalog.route.host=catalog.example.com',
+            '--set', 'catalog.defaults.api.image.tag=orders-test',
+        )
+        deployment = find(docs, 'Deployment', 'babylon-catalog-order-controller')[0]
+        self.assertEqual(controller_env(deployment)['CATALOG_BASE_URL'], 'https://catalog.example.com')
+        self.assertTrue(deployment['spec']['template']['spec']['containers'][0]['image'].endswith(':orders-test'))
+
+        docs = helm_template(
+            'helm', *MAIN,
+            '--set', 'catalog.interfaces.zz-catalog.interfaceName=partner',
+            '--set', 'catalogItemOrders.controller.interface=zz-catalog',
+            '--set', 'catalogItemOrders.controller.catalogBaseUrl=https://demo.example.com',
+            '--set', 'catalogItemOrders.controller.managerExemptionMaxLevel=',
+        )
+        controllers = find(docs, 'Deployment', 'babylon-catalog-order-controller')
+        self.assertEqual(len(controllers), 1, 'one controller per cluster')
+        self.assertEqual(controllers[0]['metadata']['namespace'], 'zz-catalog')
+        env = controller_env(controllers[0])
+        self.assertEqual(env['CATALOG_BASE_URL'], 'https://demo.example.com')
+        self.assertEqual(env['ORDER_MANAGER_EXEMPTION_MAX_LEVEL'], '')
+
+    def test_unknown_interface_is_rejected(self):
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            helm_template('helm', *MAIN, '--set', 'catalogItemOrders.controller.interface=missing')
+        self.assertIn('is not a catalog interface', caught.exception.stderr)
 
 
 if __name__ == '__main__':

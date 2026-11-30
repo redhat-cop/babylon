@@ -1,0 +1,218 @@
+{{- /*
+CatalogItemOrder controller (GPTEINFRA-18188). Always deployed with the catalog:
+the catalog API records orders and only this controller creates the resulting
+ResourceClaims, Workshops and self-paced labs, after any required approval.
+
+One controller per cluster, in the namespace of one catalog interface
+(catalogItemOrders.controller.interface, default the first interface). It uses
+that interface's catalog API image, Reporting API secret and system status
+ConfigMap, and links resources and approval emails to its catalog route.
+*/ -}}
+{{- if .Values.catalog.interfaces }}
+{{- $controller := .Values.catalogItemOrders.controller }}
+{{- $namespace := $controller.interface | default (keys .Values.catalog.interfaces | sortAlpha | first) }}
+{{- if not (hasKey .Values.catalog.interfaces $namespace) }}
+{{- fail (printf "catalogItemOrders.controller.interface %q is not a catalog interface" $namespace) }}
+{{- end }}
+{{- $interface := merge (deepCopy (index .Values.catalog.interfaces $namespace | default dict)) (deepCopy .Values.catalog.defaults) }}
+{{- $api := $interface.api }}
+{{- $host := ($interface.route).host | default (printf "%s.%s" $namespace .Values.ingressDomain) }}
+{{- $catalogBaseUrl := $controller.catalogBaseUrl | default (printf "https://%s" $host) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: babylon-catalog-order-controller
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "babylon.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: catalog-order-controller
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: babylon-catalog-order-controller
+  labels:
+    {{- include "babylon.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: catalog-order-controller
+rules:
+# Reconcile orders. The controller never modifies order spec. Delete is used
+# only to remove completed orders after the retention period.
+- apiGroups:
+  - {{ .Values.catalog.api.group }}
+  resources:
+  - catalogitemorders
+  verbs:
+  - delete
+  - get
+  - list
+  - watch
+- apiGroups:
+  - {{ .Values.catalog.api.group }}
+  resources:
+  - catalogitemorders/status
+  verbs:
+  - get
+  - update
+# Evaluate the published approval policy and catalog item revision.
+- apiGroups:
+  - {{ .Values.catalog.api.group }}
+  resources:
+  - catalogitems
+  verbs:
+  - get
+# Provisioning resources created in requester namespaces once approval is satisfied.
+- apiGroups:
+  - {{ .Values.resourceBroker.api.group }}
+  resources:
+  - resourceclaims
+  verbs:
+  - create
+  - get
+- apiGroups:
+  - {{ .Values.catalog.api.group }}
+  resources:
+  - selfpacedlabprovisionitems
+  - selfpacedlabs
+  - workshopprovisions
+  - workshops
+  verbs:
+  - create
+  - get
+# Recheck requester access and ordering blocks at dispatch.
+- apiGroups:
+  - user.openshift.io
+  resources:
+  - groups
+  verbs:
+  - list
+- apiGroups:
+  - authorization.k8s.io
+  resources:
+  - subjectaccessreviews
+  verbs:
+  - create
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: babylon-catalog-order-controller
+  labels:
+    {{- include "babylon.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: catalog-order-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: babylon-catalog-order-controller
+subjects:
+- kind: ServiceAccount
+  name: babylon-catalog-order-controller
+  namespace: {{ $namespace }}
+---
+# Read the system status ConfigMap holding ordering blocks.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: babylon-catalog-order-controller
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "babylon.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: catalog-order-controller
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  resourceNames:
+  - babylon-system-status
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: babylon-catalog-order-controller
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "babylon.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: catalog-order-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: babylon-catalog-order-controller
+subjects:
+- kind: ServiceAccount
+  name: babylon-catalog-order-controller
+  namespace: {{ $namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: babylon-catalog-order-controller
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "babylon.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: catalog-order-controller
+spec:
+  replicas: {{ $controller.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "babylon.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: catalog-order-controller
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "babylon.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: catalog-order-controller
+    spec:
+      {{- with $api.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: babylon-catalog-order-controller
+      containers:
+      - name: controller
+        # Same image as the catalog API: the API and controller share the
+        # policy evaluator, request normalization and provisioning adapters.
+        image: {{ $api.image.repository }}:{{ $api.image.tag }}
+        imagePullPolicy: {{ $api.image.pullPolicy }}
+        command:
+        - python3
+        - /opt/app-root/src/catalog_item_order_controller.py
+        env:
+        - name: CATALOG_BASE_URL
+          value: {{ $catalogBaseUrl | quote }}
+        {{- with $controller.reportingApiUrl }}
+        - name: SALESFORCE_API
+          value: {{ . | quote }}
+        {{- end }}
+        - name: SALESFORCE_AUTHORIZATION_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: salesforce-api
+              key: salesforce-api-token
+        - name: ORDER_APPROVAL_EXPIRES_AFTER
+          value: {{ $controller.approvalExpiresAfter | quote }}
+        - name: ORDER_RETENTION
+          value: {{ $controller.retention | default "" | quote }}
+        - name: ORDER_MANAGER_EXEMPTION_MAX_LEVEL
+          value: {{ $controller.managerExemptionMaxLevel | default "" | quote }}
+        - name: ORDER_CONTROLLER_RESYNC_INTERVAL
+          value: {{ $controller.resyncInterval | quote }}
+        - name: ORDER_CONTROLLER_WORKERS
+          value: {{ $controller.workers | quote }}
+        - name: LOGGING_LEVEL
+          value: {{ $api.loggingLevel | default "INFO" | quote }}
+        {{- with $controller.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+{{- end }}

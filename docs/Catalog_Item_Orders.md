@@ -31,12 +31,18 @@ The controller uses a list/watch loop with a periodic resync (default 60 s) inst
 
 ## Deployment
 
+The main `helm` chart, which `rhpds/infra` deploys, always deploys the order controller and grants the catalog API its order RBAC; there is no feature flag. It also ships the `CatalogItemOrder` CRD, the user roles and the notifier RBAC.
+
+- One controller per cluster (`babylon-catalog-order-controller`), in the namespace of one catalog interface: `catalogItemOrders.controller.interface`, default the first key of `catalog.interfaces`. It uses that interface's catalog API image (so API image overrides apply to it), its `salesforce-api` secret and its `babylon-system-status` ConfigMap.
+- `CATALOG_BASE_URL` defaults to `https://<interface route host>` (the route host, or `<namespace>.<ingressDomain>`); set `catalogItemOrders.controller.catalogBaseUrl` to override it.
+- The other `catalogItemOrders.controller.*` values (`approvalExpiresAfter`, `retention`, `managerExemptionMaxLevel`, `reportingApiUrl`, `resyncInterval`, `workers`, `resources`) map to the environment below.
+
 ```bash
-helm template catalog/helm \
+helm template helm --set environmentLevel=development --set ingressDomain=apps.example.com \
   --set catalogItemOrders.controller.catalogBaseUrl=https://catalog.example.com
 ```
 
-The catalog chart always deploys the order controller and grants the API its order RBAC; there is no feature flag. The `CatalogItemOrder` CRD ships with the main `helm` chart, so deploy it before or with the catalog chart. Deploy the agnosticv-operator with client library `python-client-library-v0.3.11` or later before relying on `approvalPolicy`; an older operator does not publish the field. The AgnosticV repository schema (`.schemas/babylon.yaml` in `rhpds/agnosticv`) must also allow `__meta__.catalog.approval_policy`: `agnosticv --merge`, which the operator runs for every item, rejects unknown `__meta__.catalog` keys, so an item with a policy would fail to merge and not be published.
+The standalone `catalog/helm` chart renders the same controller for deployments that use it. Deploy the agnosticv-operator with client library `python-client-library-v0.3.11` or later before relying on `approvalPolicy`; an older operator does not publish the field. The AgnosticV repository schema (`.schemas/babylon.yaml` in `rhpds/agnosticv`) must also allow `__meta__.catalog.approval_policy`: `agnosticv --merge`, which the operator runs for every item, rejects unknown `__meta__.catalog` keys, so an item with a policy would fail to merge and not be published.
 
 | Controller environment | Default | Meaning |
 |---|---|---|

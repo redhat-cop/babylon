@@ -92,3 +92,21 @@ rules:
   verbs:
   - get
   - list
+# CatalogItemOrders are created and read with the API service account after
+# session ownership checks. Status updates record cancellations and approval
+# decisions with resourceVersion preconditions. The API never updates order spec.
+- apiGroups:
+  - {{ .Values.catalog.api.group }}
+  resources:
+  - catalogitemorders
+  verbs:
+  - create
+  - get
+  - list
+- apiGroups:
+  - {{ .Values.catalog.api.group }}
+  resources:
+  - catalogitemorders/status
+  verbs:
+  - get
+  - update
