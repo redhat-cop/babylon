@@ -480,7 +480,8 @@ Paths that still do not request approval, by design:
 - white glove fulfilment, which only administrators can perform;
 - scaling or editing an existing workshop (`count`, `concurrency`, `parameters` on its WorkshopProvision), and converting a multi-user service into a workshop;
 - changing parameter values of an existing ResourceClaim, where the ResourceProvider allows updates;
-- external URL items, which provision nothing.
+- external URL items, which provision nothing;
+- service accounts with their own `create` rights outside these roles, which provision without orders: zerotouch (`zerotouch-api`, ResourceClaims in its own namespace) and `opentlc-mgr` (`opentlc-deployer` in `rhpds/infra`). Do not set `approval_policy` on items they provision, or move them to orders.
 
 ## Contracts for dependent tickets
 
