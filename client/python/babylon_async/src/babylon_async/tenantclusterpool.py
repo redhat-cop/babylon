@@ -108,7 +108,7 @@ class TenantClusterPool(K8sObject):
     @property
     def worker_sizing(self) -> TenantClusterPoolSpecSandboxHostWorkerSizing | None:
         """Configuration for the sizing of the workers per cluster.
-        Return Nopne if the worker sizing is not configured."""
+        Return None if the worker sizing is not configured."""
         return self.spec.sandbox_host.worker_sizing
 
     @property
