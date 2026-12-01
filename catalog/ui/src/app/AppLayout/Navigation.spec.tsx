@@ -86,14 +86,11 @@ describe('catalog item order navigation', () => {
     expect(screen.getByRole('link', { name: 'Approvals' })).toHaveClass('pf-m-current');
   });
 
-  it('shows the admin view only with pending requests or while it is open', () => {
+  it('always shows the admin view to administrators', () => {
     // The Admin group is collapsed outside admin pages, so its links are hidden.
     const { unmount } = renderAt('/services/test', true);
-    expect(screen.queryByRole('link', { name: 'Order Approvals', hidden: true })).not.toBeInTheDocument();
-    unmount();
-    const second = renderAt('/services/test', true, true);
     expect(screen.getByRole('link', { name: 'Order Approvals', hidden: true })).toHaveAttribute('href', '/admin/approvals');
-    second.unmount();
+    unmount();
     renderAt('/admin/approvals', true);
     expect(screen.getByRole('link', { name: 'Order Approvals' })).toHaveClass('pf-m-current');
   });

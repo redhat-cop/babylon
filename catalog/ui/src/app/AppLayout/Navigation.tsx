@@ -38,11 +38,11 @@ const Navigation: React.FC = () => {
   }
 
   // Approvals are shown only when there is something to decide, and while the
-  // user is on those pages (for example from an email link). Orders in
-  // progress are listed with the services on My Services.
+  // user is on those pages (for example from an email link). Administrators
+  // always have Admin > Order Approvals. Orders in progress are listed with
+  // the services on My Services.
   const { hasPendingApprovals } = useOrderNavigation();
   const showApprovals = hasPendingApprovals || locationStartsWith('/approvals');
-  const showAdminApprovals = hasPendingApprovals || locationStartsWith('/admin/approvals');
 
   const catalogNavigation = (
     <NavExpandable title="Explore Content" isExpanded={true}>
@@ -264,13 +264,11 @@ const Navigation: React.FC = () => {
           Multi-Workshops
         </ExactNavLink>
       </NavItem>
-      {showAdminApprovals ? (
-        <NavItem>
-          <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
-            Order Approvals
-          </ExactNavLink>
-        </NavItem>
-      ) : null}
+      <NavItem>
+        <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
+          Order Approvals
+        </ExactNavLink>
+      </NavItem>
       <NavItem>
         <ExactNavLink
           className={locationStartsWith('/admin/system-status') ? 'pf-m-current' : ''}
