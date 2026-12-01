@@ -37,6 +37,11 @@ def compute_worker_count(
     the order total, and the result is clamped between min_workers and
     max_workers.
 
+    The value is computed when the TenantClusterPool is cloned for the
+    order and recomputed when seats are added and the pool scales up, so
+    that clusters provisioned for the new seat count are sized for the
+    load they will carry. Clusters already provisioned are not affected.
+
     As an example, for an 8 seat workshop with max_placements 20 and:
 
         worker_sizing:

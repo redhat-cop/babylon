@@ -697,13 +697,30 @@ class WorkshopProvision(CachedKopfObject):
                     tenant_cluster_pool.min_clusters < cluster_count or
                     tenant_cluster_pool.max_clusters < cluster_count
                 ):
-                    logger.info("Scaling %s to %s clusters", tenant_cluster_pool, cluster_count)
-                    await tenant_cluster_pool.patch({
+                    scale_patch = {
                         "spec": {
                             "maxClusters": cluster_count,
                             "minClusters": cluster_count,
+                        },
+                    }
+
+                    # Size the cluster's workers for the new seat count.
+                    worker_sizing = tenant_cluster_pool.sandbox_host.worker_sizing
+                    if worker_sizing is not None:
+                        scale_patch['spec']['clusterProvisioning'] = {
+                            'provider': {
+                                'parameterValues': {
+                                    'worker_instance_count': compute_worker_count(
+                                        self.count,
+                                        tenant_cluster_pool.sandbox_host.max_placements,
+                                        worker_sizing,
+                                    ),
+                                },
+                            },
                         }
-                    })
+
+                logger.info("Scaling %s to %s clusters", tenant_cluster_pool, cluster_count)
+                await tenant_cluster_pool.patch(scale_patch)
 
             # Super simple capacity logic!
             # Just loop over clusters and status and add max_placements capacity if available.

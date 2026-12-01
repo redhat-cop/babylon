@@ -114,6 +114,13 @@ class ComputeWorkerCountTest(unittest.TestCase):
             compute_worker_count(60, 20, self.worker_sizing), 10,
         )
 
+    def test_recomputed_for_scale_up(self):
+        # A 4 seat order clones the pool with 6 registered placements and
+        # 2 workers per cluster. When seats are added and the pool scales
+        # up, the worker count is recomputed from the new seat count so
+        # that the added clusters are sized for the load they will carry.
+        self.assertEqual(compute_worker_count(4, 6, self.worker_sizing), 2)
+        self.assertEqual(compute_worker_count(16, 6, self.worker_sizing), 3)
 
 class ComputeRegisteredPlacementsTest(unittest.TestCase):
     def test_registered_placements(self):
