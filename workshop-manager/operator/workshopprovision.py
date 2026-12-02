@@ -719,8 +719,8 @@ class WorkshopProvision(CachedKopfObject):
                             },
                         }
 
-                logger.info("Scaling %s to %s clusters", tenant_cluster_pool, cluster_count)
-                await tenant_cluster_pool.patch(scale_patch)
+                    logger.info("Scaling %s to %s clusters", tenant_cluster_pool, cluster_count)
+                    await tenant_cluster_pool.patch(scale_patch)
 
             # Super simple capacity logic!
             # Just loop over clusters and status and add max_placements capacity if available.
