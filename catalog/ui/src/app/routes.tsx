@@ -466,7 +466,7 @@ const _Routes: React.FC = () => {
         <Route
           path={path}
           element={
-            <Suspense fallback={<LoadingSection />}>
+            <Suspense key={path} fallback={<LoadingSection />}>
               <ErrorBoundary
                 FallbackComponent={NotFound}
                 onError={(err) => window['newrelic'] && window['newrelic'].noticeError(err)}
@@ -484,7 +484,9 @@ const _Routes: React.FC = () => {
           key={`app-routes-${path}`}
           element={
             <AppLayout title={title} accessControl={accessControl}>
-              <Suspense fallback={<LoadingSection />}>
+              {/* key per route: a fresh Suspense boundary shows its fallback even inside the
+                  router's startTransition, instead of holding the previous page until data loads */}
+              <Suspense key={path} fallback={<LoadingSection />}>
                 <ErrorBoundary
                   FallbackComponent={NotFound}
                   onError={(err) => window['newrelic'] && window['newrelic'].noticeError(err)}
