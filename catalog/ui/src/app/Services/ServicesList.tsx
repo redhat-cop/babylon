@@ -2,6 +2,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import useSWR, { useSWRConfig } from 'swr';
 import {
+  Alert,
+  AlertActionCloseButton,
   Breadcrumb,
   BreadcrumbItem,
   EmptyState,
@@ -64,6 +66,12 @@ import ServicesScheduleAction from './ServicesScheduleAction';
 import renderResourceClaimRow from './renderResourceClaimRow';
 import renderSelfPacedLabRow from './renderSelfPacedLabRow';
 import renderWorkshopRow from './renderWorkshopRow';
+import renderOrderRow from './renderOrderRow';
+import ConfirmActionModal from '@app/CatalogItemOrders/ConfirmActionModal';
+import CatalogItemName from '@app/CatalogItemOrders/CatalogItemName';
+import { cancelCatalogItemOrder, orderFetcher, toOrderApiError } from '@app/CatalogItemOrders/catalog-item-order-api';
+import { ACTIVE_REFRESH_MS, openOrdersForNamespace } from '@app/CatalogItemOrders/order-utils';
+import type { CatalogItemOrder, CatalogItemOrderList } from '@app/CatalogItemOrders/types';
 import { isWorkshopLocked } from '@app/Workshops/workshops-utils';
 import { isResourceClaimLocked } from './service-utils';
 
@@ -254,7 +262,7 @@ const ServicesList: React.FC<{
 }> = ({ serviceNamespaceName }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAdmin, serviceNamespaces: sessionServiceNamespaces } = useSession().getSession();
+  const { isAdmin, authUser, serviceNamespaces: sessionServiceNamespaces } = useSession().getSession();
   const { mutate: globalMutate, cache } = useSWRConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const hasSearch = searchParams.has('search');
@@ -289,6 +297,20 @@ const ServicesList: React.FC<{
       compare: (currentData, newData) => compareK8sObjectsArr(currentData, newData),
     },
   );
+
+  // Catalog item orders still in progress (for example waiting for approval)
+  // are listed with the services. Administrators see every order in the
+  // namespace; other users see their own.
+  const ordersPath = isAdmin
+    ? `${apiPaths.CATALOG_ITEM_ORDERS()}?namespace=${encodeURIComponent(serviceNamespaceName)}`
+    : apiPaths.CATALOG_ITEM_ORDERS();
+  const { data: ordersData, mutate: mutateOrders } = useSWR<CatalogItemOrderList>(
+    serviceNamespaceName && authUser ? [ordersPath, authUser] : null,
+    ([path]: [string, string]) => orderFetcher<CatalogItemOrderList>(path),
+    { suspense: false, refreshInterval: ACTIVE_REFRESH_MS, shouldRetryOnError: false },
+  );
+  const [orderToCancel, setOrderToCancel] = useState<CatalogItemOrder | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const workshopNamespaces = useMemo(() => {
     if (!_services) return [];
@@ -540,6 +562,29 @@ const ServicesList: React.FC<{
     [modalState.action],
   );
 
+  const openOrders = useMemo(() => {
+    const orders = openOrdersForNamespace(ordersData?.items || [], serviceNamespaceName);
+    if (!keywordFilter) return orders;
+    return orders.filter((order) =>
+      keywordFilter.every((keyword: string) =>
+        `${order.catalogItem.name} ${order.name}`.toLowerCase().includes(keyword.toLowerCase()),
+      ),
+    );
+  }, [ordersData, serviceNamespaceName, keywordFilter]);
+
+  const cancelOrder = useCallback(async (): Promise<void> => {
+    if (!orderToCancel) return;
+    try {
+      await cancelCatalogItemOrder(orderToCancel);
+      setOrderError(null);
+    } catch (error) {
+      setOrderError((await toOrderApiError(error)).message);
+    } finally {
+      setOrderToCancel(null);
+      await mutateOrders();
+    }
+  }, [orderToCancel, mutateOrders]);
+
   const onModalAction = useCallback(async (): Promise<void> => {
     const serviceUpdates: Service[] = [];
     if (modalState.resourceClaim) {
@@ -715,7 +760,37 @@ const ServicesList: React.FC<{
           </SplitItem>
         </Split>
       </PageSection>
-      {services.length === 0 ? (
+      <ConfirmActionModal
+        isOpen={orderToCancel !== null}
+        title="Delete order?"
+        confirmLabel="Delete"
+        confirmVariant="danger"
+        onConfirm={cancelOrder}
+        onClose={() => setOrderToCancel(null)}
+      >
+        {orderToCancel ? (
+          <p>
+            The order for{' '}
+            <strong>
+              <CatalogItemName namespace={orderToCancel.catalogItem.namespace} name={orderToCancel.catalogItem.name} />
+            </strong>{' '}
+            will be cancelled. Nothing has been provisioned for it, and it cannot be undone.
+          </p>
+        ) : null}
+      </ConfirmActionModal>
+      {orderError ? (
+        <PageSection hasBodyWrapper={false} key="order-error">
+          <Alert
+            variant="danger"
+            isInline
+            title="The order could not be deleted"
+            actionClose={<AlertActionCloseButton onClose={() => setOrderError(null)} />}
+          >
+            {orderError}
+          </Alert>
+        </PageSection>
+      ) : null}
+      {services.length === 0 && openOrders.length === 0 ? (
         <PageSection hasBodyWrapper={false} key="body-empty">
           <EmptyState headingLevel="h1" icon={ExclamationTriangleIcon} titleText="No Services found" variant="full">
             <EmptyStateFooter>
@@ -752,7 +827,15 @@ const ServicesList: React.FC<{
                 setSelectedUids([]);
               }
             }}
-            rows={services.map((service: Service) => {
+            rows={[
+              // Orders first: they are the newest requests and have no service yet.
+              ...openOrders.map((order) => ({
+                ...renderOrderRow({ order, isAdmin, onCancel: setOrderToCancel }),
+                onSelect: () => null,
+                selected: false,
+                disableSelection: true,
+              })),
+              ...services.map((service: Service) => {
               const isLocked =
                 (service.kind === 'Workshop' && isWorkshopLocked(service as Workshop)) ||
                 (service.kind === 'ResourceClaim' && isResourceClaimLocked(service as ResourceClaim));
@@ -800,7 +883,8 @@ const ServicesList: React.FC<{
                 );
               }
               return null;
-            })}
+            }),
+            ]}
           />
         </PageSection>
       )}

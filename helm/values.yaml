@@ -176,6 +176,40 @@ catalog:
   interfaces:
     babylon-catalog: {}
 
+# CatalogItemOrder controller (GPTEINFRA-18188), always deployed with the catalog.
+# Only the controller creates ResourceClaims, Workshops and self-paced labs for
+# orders, after any required manager approval.
+catalogItemOrders:
+  controller:
+    # Catalog interface (namespace) the controller runs in and links to.
+    # Defaults to the first interface in catalog.interfaces.
+    interface:
+    replicaCount: 1
+    # Public catalog URL for resource url annotations, order links and approval
+    # review links. Defaults to https://<interface route host>.
+    catalogBaseUrl:
+    # Reporting API base URL for manager resolution; defaults to the in-cluster
+    # service the catalog API uses. The token comes from the salesforce-api secret.
+    reportingApiUrl:
+    # Pending approval lifetime when a catalog item approval policy does not set one.
+    approvalExpiresAfter: 72h
+    # Delete completed orders this long after completion; orders whose
+    # provisioning resources still exist are kept. Empty disables.
+    retention: 30d
+    # Requesters the Reporting API marks as managers at this level or above of
+    # their own management chain (level 1 is the top) skip manager approval.
+    # Lookup failures never exempt. Empty disables.
+    managerExemptionMaxLevel: 5
+    resyncInterval: 60
+    workers: 4
+    resources:
+      requests:
+        cpu: 100m
+        memory: "256Mi"
+      limits:
+        cpu: "1"
+        memory: "512Mi"
+
 configNamespace:
   name: babylon-config
 

@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import type { IAppRoute } from './types';
 import AppLayout from './AppLayout/AppLayout';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -9,6 +9,15 @@ const Dashboard = React.lazy(() => import('@app/Dashboard'));
 const CatalogRedirections = React.lazy(() => import('@app/Catalog/CatalogRedirections'));
 const CatalogItemForm = React.lazy(() => import('@app/Catalog/CatalogItemForm'));
 const Services = React.lazy(() => import('@app/Services/Services'));
+const OrdersRedirect = React.lazy(async () => ({
+  default: function OrdersRedirect() {
+    return <Navigate to="/services" replace />;
+  },
+}));
+const OrderDetail = React.lazy(() => import('@app/CatalogItemOrders/OrderDetail'));
+const OrderPlacing = React.lazy(() => import('@app/CatalogItemOrders/OrderPlacing'));
+const ManagerApprovals = React.lazy(() => import('@app/CatalogItemOrders/ApprovalsPage'));
+const AdminApprovals = React.lazy(() => import('@app/CatalogItemOrders/AdminApprovals'));
 const ResourceClaims = React.lazy(() => import('@app/Admin/ResourceClaims'));
 const WorkshopsList = React.lazy(() => import('@app/Admin/Workshops'));
 const SelfPacedLabsList = React.lazy(() => import('@app/Admin/SelfPacedLabs'));
@@ -102,6 +111,45 @@ const appRoutes: IAppRoute[] = [
     component: Services,
     path: '/services',
     title: 'Babylon | My Services',
+  },
+  // Catalog item orders (GPTEINFRA-18190).
+  {
+    component: OrderPlacing,
+    path: '/orders/:namespace/:name/placing',
+    title: 'Babylon | Placing order',
+  },
+  {
+    component: OrderDetail,
+    path: '/orders/:namespace/:name',
+    title: 'Babylon | Order',
+  },
+  // Orders in progress are listed with the services on My Services.
+  {
+    component: OrdersRedirect,
+    path: '/orders',
+    title: 'Babylon | My Services',
+  },
+  {
+    component: ManagerApprovals,
+    path: '/approvals/:orderUid',
+    title: 'Babylon | Approval request',
+  },
+  {
+    component: ManagerApprovals,
+    path: '/approvals',
+    title: 'Babylon | Approvals',
+  },
+  {
+    component: AdminApprovals,
+    path: '/admin/approvals/:orderUid',
+    title: 'Babylon | Admin',
+    accessControl: 'admin',
+  },
+  {
+    component: AdminApprovals,
+    path: '/admin/approvals',
+    title: 'Babylon | Admin',
+    accessControl: 'admin',
   },
   {
     component: Activity,
