@@ -61,7 +61,7 @@
     "postcss": "^8.5.34",
     "postcss-custom-media": "^12.0.4",
     "postcss-loader": "^8.2.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prop-types": "^15.8.1",
     "rimraf": "^6.1.4",
     "sirv-cli": "^3.0.1",
