@@ -756,7 +756,12 @@ class MultiWorkshop(CachedKopfObject):
                 )
 
     async def update_workshop_ids(self, logger=None):
-        """Check if any assets are missing workshop IDs and update them."""
+        """Keep each asset's workshopId in sync with the id label of the resource it names.
+
+        An existing workshopId is not trusted: it can be stale or copied from another
+        asset (e.g. after concurrent full-list patches of spec.assets), so it is
+        re-read from the resource on every pass and overwritten when it differs.
+        """
         if not logger:
             logger = logging.getLogger(__name__)
 
@@ -770,7 +775,7 @@ class MultiWorkshop(CachedKopfObject):
         for asset in assets:
             asset_name = asset.get('name')
             asset_type = asset.get('type', 'Workshop')
-            if asset.get('workshopId') or not asset_name:
+            if asset_type == 'external' or not asset_name:
                 updated_assets.append(asset)
                 continue
 
@@ -788,12 +793,19 @@ class MultiWorkshop(CachedKopfObject):
                 )
 
                 resource_id = resource.get('metadata', {}).get('labels', {}).get(id_label)
-                if resource_id:
+                current_id = asset.get('workshopId')
+                if resource_id and resource_id != current_id:
                     asset_copy = asset.copy()
                     asset_copy['workshopId'] = resource_id
                     updated_assets.append(asset_copy)
                     needs_update = True
-                    logger.info(f"Found {plural} ID {resource_id} for MultiWorkshop {self.name} asset {asset['key']}")
+                    if current_id:
+                        logger.warning(
+                            f"Corrected {plural} ID for MultiWorkshop {self.name} asset {asset.get('key')}: "
+                            f"{current_id} -> {resource_id}"
+                        )
+                    else:
+                        logger.info(f"Found {plural} ID {resource_id} for MultiWorkshop {self.name} asset {asset.get('key')}")
                 else:
                     updated_assets.append(asset)
 
