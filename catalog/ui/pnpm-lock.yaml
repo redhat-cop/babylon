@@ -38,8 +38,8 @@ importers:
         specifier: ^0.52.0
         version: 0.52.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)(yjs@13.6.33)
       '@lexical/rich-text':
-        specifier: ^0.52.0
-        version: 0.52.0(typescript@6.0.3)
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
       '@lexical/selection':
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
@@ -1568,8 +1568,24 @@ packages:
       typescript:
         optional: true
 
+  '@lexical/a11y@0.54.0':
+    resolution: {integrity: sha512-8EwNRqtJH4mjO3N80d8v9Dvjq9E5k2LyGW50qRSIS8rSJ43SES3yJXU6SoQ+DttBa3oPqaNXgZioev1nhHc7fw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   '@lexical/clipboard@0.52.0':
     resolution: {integrity: sha512-SwUpKUEzTfl3dZlCXkYZN4CAU6AENzzuO3AtWCgbdtxG1HBnyUtMd6MP1XFUtYh0fhMGXw+QObzp+3+h0g3WTw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/clipboard@0.54.0':
+    resolution: {integrity: sha512-VupGunOxipYTzjBDS4xPveFtQn1ooOuVpDuIoP8V6S44BZ68aHZssX92PuBFwZQUR4IPsGo3Fl3k4xnfpL3Pjw==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -1618,8 +1634,24 @@ packages:
       typescript:
         optional: true
 
+  '@lexical/dragon@0.54.0':
+    resolution: {integrity: sha512-zjmA0BnqznyGh2ZXsiF8DDoICOAbPxIMNAJybagv5lJNEC0/6AQ8raQd21ne9nR4A7yYW0WuRwpFp6evEJfJQg==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   '@lexical/extension@0.52.0':
     resolution: {integrity: sha512-do7uvUxg6mJK0702XlD0Z8UMCtr1Yij4/WpJ7+GY5CL2jKVercMeeYBBEE7cWc/OXQJgzVx3ClNXC7XAHI6Fvw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/extension@0.54.0':
+    resolution: {integrity: sha512-nlRfsVIHPPrabriuXB+mTE873UezYYc8ApPgXna4PKXh5KfB3VpAv5C/7CeCVdWGs6Cz+Xw7LaBCXeF8TLC9RA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -1650,8 +1682,24 @@ packages:
       typescript:
         optional: true
 
+  '@lexical/html@0.54.0':
+    resolution: {integrity: sha512-cRtVu/QIlGJBJV26UaBjSXoW5wr1W3hoBgOYlMUfHgi0cihLzcMpo2FvJ6dmtkYcW3ASrf9QzSTIIeavk0pGKw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   '@lexical/internal@0.52.0':
     resolution: {integrity: sha512-Y7jKqeh4Irf/FwNmAqHIk3b05HpMsHv2RyWPQ8+M7FAdEbT9N2mksjc8ZUZ3tHqDMi7FNiLkjZN/DwbdekUb1g==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/internal@0.54.0':
+    resolution: {integrity: sha512-Ff8khGK84sTcuFaRLB4A08sXFg26abucxHYK8ZBX4Biu3KqsqZrQ3K5LvAtRu1gTyeBTmXMcw9CwZ9bMoRRSNQ==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -1668,6 +1716,14 @@ packages:
 
   '@lexical/list@0.52.0':
     resolution: {integrity: sha512-B3+CdxWsdj6jBKtXiY7v4OSkyXBwotWyiD+75Baw0lvmjvniV33mvuMDgnPEQgEpFcGpBRmiu8M8kQdclQzXmQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/list@0.54.0':
+    resolution: {integrity: sha512-DFcqf0w89mqzTCbHh/i/Hy06d76GslJaV8Y2+viOQvaL/HdGIM6HYDFqGwtN1dG/jQ+LUpheNOjh7fVfAM3mMg==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -1727,8 +1783,24 @@ packages:
       typescript:
         optional: true
 
+  '@lexical/rich-text@0.54.0':
+    resolution: {integrity: sha512-A18YnTvhQ+KXsYM7O8/9bGFaqP+IOSL75PWy0+Fr81ukGaLysum7jXd17ECSxDg4SOy19v/SjFI4HvVGOtLyPg==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   '@lexical/selection@0.52.0':
     resolution: {integrity: sha512-O1hgwqUvoF/R2DxXIOJJvCqXxNM7kOWq1TBxqnbjT4TXNlDokEdpkO5EpetAWYWZj5UE2BUphfGUZAPQjvcUKQ==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/selection@0.54.0':
+    resolution: {integrity: sha512-u7wWMI3qtc+mlgRItzJQ5w+wIb4782HUkq9XCLxzBj3ptIg/re6hzSAtHjAitjSV1a2g1NE8WBgQjTtk7VfpEw==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -1753,6 +1825,14 @@ packages:
 
   '@lexical/utils@0.52.0':
     resolution: {integrity: sha512-3Azoh0EQckRcMd6CGOAuKue/UHDvkorrheXZFu9KpxhCBNQy+ic55jl0WQZFTOv2iO3NWReAMSuOAK0pWR2JPg==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@lexical/utils@0.54.0':
+    resolution: {integrity: sha512-VxW2iyWFaeEv2f9gRXR5QkDmvFwGhS55so06FHPHnVTaIDsN8YRkYVrTkl+HMN4jZcThXl7MPrkCbGl5xt2niA==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -1964,6 +2044,9 @@ packages:
 
   '@preact/signals-core@1.14.4':
     resolution: {integrity: sha512-HNB6HYeYKhQbJ1aKl+YRjrS4+QWHLKX6qKoUsfS/m0vqzsVaEBiZiaKbG/e+NKk2ch5ALQr/ihWaMHxiCuuWHA==}
+
+  '@preact/signals-core@1.14.5':
+    resolution: {integrity: sha512-vcRv7Ityz5JVmeiVqIluLFzT/PDS/AlhHUpw3/aUWqcVUs6bDGIPXE/6RSC4evBNWYvnniozg5Syfj33al3gkg==}
 
   '@reduxjs/toolkit@2.16.0':
     resolution: {integrity: sha512-MZAZNNvsNJrMttw/+rfBhay3+/zxPZNmuK/lFmahE+SAJTemxW643i+USptYg69guUohrtUu/4/XXbocOxVFIA==}
@@ -3867,6 +3950,14 @@ packages:
 
   lexical@0.52.0:
     resolution: {integrity: sha512-mePejqwCDaW0GR89IoofJTTlk/EiwwlGhbs1D8qOx/Iw6ieG5D3nh7PSPLv0Csia0UC58HpuV91DilJjqeAWSw==}
+    peerDependencies:
+      typescript: '>=5.2'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  lexical@0.54.0:
+    resolution: {integrity: sha512-yXOpv6g/XXxM1OPZHm0mdY3HQTmbDnrCZqvpGIaoACkVTt+jOK1dCMUxIHZFnHLDX1x2oUxzOHdT/wv4mzz5LQ==}
     peerDependencies:
       typescript: '>=5.2'
     peerDependenciesMeta:
@@ -6895,6 +6986,14 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
+  '@lexical/a11y@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@6.0.3)
+      '@lexical/utils': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
   '@lexical/clipboard@0.52.0(typescript@6.0.3)':
     dependencies:
       '@lexical/extension': 0.52.0(typescript@6.0.3)
@@ -6905,6 +7004,19 @@ snapshots:
       '@lexical/utils': 0.52.0(typescript@6.0.3)
       '@types/trusted-types': 2.0.7
       lexical: 0.52.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@lexical/clipboard@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@6.0.3)
+      '@lexical/html': 0.54.0(typescript@6.0.3)
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
+      '@lexical/list': 0.54.0(typescript@6.0.3)
+      '@lexical/selection': 0.54.0(typescript@6.0.3)
+      '@lexical/utils': 0.54.0(typescript@6.0.3)
+      '@types/trusted-types': 2.0.7
+      lexical: 0.54.0(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
 
@@ -6955,12 +7067,28 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
+  '@lexical/dragon@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
   '@lexical/extension@0.52.0(typescript@6.0.3)':
     dependencies:
       '@lexical/internal': 0.52.0(typescript@6.0.3)
       '@lexical/utils': 0.52.0(typescript@6.0.3)
       '@preact/signals-core': 1.14.4
       lexical: 0.52.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@lexical/extension@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
+      '@lexical/utils': 0.54.0(typescript@6.0.3)
+      '@preact/signals-core': 1.14.5
+      lexical: 0.54.0(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
 
@@ -6990,7 +7118,21 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
+  '@lexical/html@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@6.0.3)
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
+      '@lexical/selection': 0.54.0(typescript@6.0.3)
+      '@lexical/utils': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
   '@lexical/internal@0.52.0(typescript@6.0.3)':
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@lexical/internal@0.54.0(typescript@6.0.3)':
     optionalDependencies:
       typescript: 6.0.3
 
@@ -7012,6 +7154,16 @@ snapshots:
       '@lexical/internal': 0.52.0(typescript@6.0.3)
       '@lexical/utils': 0.52.0(typescript@6.0.3)
       lexical: 0.52.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@lexical/list@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/extension': 0.54.0(typescript@6.0.3)
+      '@lexical/html': 0.54.0(typescript@6.0.3)
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
+      '@lexical/utils': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
 
@@ -7094,10 +7246,30 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
+  '@lexical/rich-text@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/a11y': 0.54.0(typescript@6.0.3)
+      '@lexical/clipboard': 0.54.0(typescript@6.0.3)
+      '@lexical/dragon': 0.54.0(typescript@6.0.3)
+      '@lexical/extension': 0.54.0(typescript@6.0.3)
+      '@lexical/html': 0.54.0(typescript@6.0.3)
+      '@lexical/selection': 0.54.0(typescript@6.0.3)
+      '@lexical/utils': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
   '@lexical/selection@0.52.0(typescript@6.0.3)':
     dependencies:
       '@lexical/internal': 0.52.0(typescript@6.0.3)
       lexical: 0.52.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@lexical/selection@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
 
@@ -7124,6 +7296,14 @@ snapshots:
       '@lexical/internal': 0.52.0(typescript@6.0.3)
       '@lexical/selection': 0.52.0(typescript@6.0.3)
       lexical: 0.52.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  '@lexical/utils@0.54.0(typescript@6.0.3)':
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
+      '@lexical/selection': 0.54.0(typescript@6.0.3)
+      lexical: 0.54.0(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
 
@@ -7360,6 +7540,8 @@ snapshots:
   '@popperjs/core@2.11.8': {}
 
   '@preact/signals-core@1.14.4': {}
+
+  '@preact/signals-core@1.14.5': {}
 
   '@reduxjs/toolkit@2.16.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)':
     dependencies:
@@ -9597,6 +9779,12 @@ snapshots:
   lexical@0.52.0(typescript@6.0.3):
     dependencies:
       '@lexical/internal': 0.52.0(typescript@6.0.3)
+    optionalDependencies:
+      typescript: 6.0.3
+
+  lexical@0.54.0(typescript@6.0.3):
+    dependencies:
+      '@lexical/internal': 0.54.0(typescript@6.0.3)
     optionalDependencies:
       typescript: 6.0.3
 
