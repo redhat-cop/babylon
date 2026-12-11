@@ -23,7 +23,7 @@ agnosticv:
   operator:
     image:
       repository: quay.io/rhpds/babylon-agnosticv-operator
-      tag: v2.8.5
+      tag: v2.9.0
       pullPolicy: IfNotPresent
     resources:
       limits:
@@ -98,7 +98,7 @@ catalog:
       image:
         pullPolicy: IfNotPresent
         repository: quay.io/redhat-gpte/babylon-catalog-api
-        tag: v1.3.10
+        tag: v2.0.0
       loggingLevel: INFO
       replicaCount: 1
       resources:
@@ -150,7 +150,7 @@ catalog:
       image:
         pullPolicy: IfNotPresent
         repository: quay.io/redhat-gpte/babylon-catalog-ui
-        tag: v0.35.20
+        tag: v1.0.0
       replicaCount: 1
       resources:
         requests:
@@ -221,7 +221,7 @@ notifier:
   image:
     repository: quay.io/rhpds/babylon-notifier
     pullPolicy: IfNotPresent
-    tag: v0.9.7
+    tag: v0.10.0
   namespace:
     create: true
     name: babylon-notifier
