@@ -42,7 +42,7 @@ helm template helm --set environmentLevel=development --set ingressDomain=apps.e
   --set catalogItemOrders.controller.catalogBaseUrl=https://catalog.example.com
 ```
 
-The standalone `catalog/helm` chart renders the same controller for deployments that use it. Deploy the agnosticv-operator with client library `python-client-library-v0.3.11` or later before relying on `approvalPolicy`; an older operator does not publish the field. The AgnosticV repository schema (`.schemas/babylon.yaml` in `rhpds/agnosticv`) must also allow `__meta__.catalog.approval_policy`: `agnosticv --merge`, which the operator runs for every item, rejects unknown `__meta__.catalog` keys, so an item with a policy would fail to merge and not be published.
+The standalone `catalog/helm` chart renders the same controller for deployments that use it. Deploy the agnosticv-operator with client library `python-client-library-v0.4.1` or later before relying on `approvalPolicy`; an older operator does not publish the field. The AgnosticV repository schema (`.schemas/babylon.yaml` in `rhpds/agnosticv`) must also allow `__meta__.catalog.approval_policy`: `agnosticv --merge`, which the operator runs for every item, rejects unknown `__meta__.catalog` keys, so an item with a policy would fail to merge and not be published.
 
 | Controller environment | Default | Meaning |
 |---|---|---|
