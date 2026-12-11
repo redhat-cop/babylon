@@ -6,6 +6,7 @@ import useWhatsNew from '@app/WhatsNew/useWhatsNew';
 import useWhatsNewNotification from '@app/WhatsNew/useWhatsNewNotification';
 import useSession from '@app/utils/useSession';
 import useInterfaceConfig from '@app/utils/useInterfaceConfig';
+import useOrderNavigation from '@app/CatalogItemOrders/useOrderNavigation';
 
 
 const ExactNavLink = ({ children, to, className, ...props }: LinkProps) => {
@@ -35,6 +36,13 @@ const Navigation: React.FC = () => {
   function locationStartsWith(str: string): boolean {
     return location.pathname.startsWith(str);
   }
+
+  // Approvals are shown only when there is something to decide, and while the
+  // user is on those pages (for example from an email link). Administrators
+  // always have Admin > Order Approvals. Orders in progress are listed with
+  // the services on My Services.
+  const { hasPendingApprovals } = useOrderNavigation();
+  const showApprovals = hasPendingApprovals || locationStartsWith('/approvals');
 
   const catalogNavigation = (
     <NavExpandable title="Explore Content" isExpanded={true}>
@@ -100,12 +108,23 @@ const Navigation: React.FC = () => {
         className={
           location.pathname.match(/\/services\/[a-zA-Z0-9_.-]/) ||
           location.pathname.match(/\/workshops\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/) ||
-          location.pathname.match(/\/selfpacedlabs\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/)
+          location.pathname.match(/\/selfpacedlabs\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+/) ||
+          location.pathname.startsWith('/orders/')
             ? 'pf-m-current'
             : ''
         }
       >
         My Services
+      </NavLink>
+    </NavItem>
+  ) : null;
+
+  // Anyone can be a manager; the API returns only the requests the signed-in
+  // user is authorized to review, so the entry appears when there is one.
+  const approvalsNavigation = showApprovals ? (
+    <NavItem>
+      <NavLink to="/approvals" className={locationStartsWith('/approvals') ? 'pf-m-current' : ''}>
+        Approvals
       </NavLink>
     </NavItem>
   ) : null;
@@ -246,6 +265,11 @@ const Navigation: React.FC = () => {
         </ExactNavLink>
       </NavItem>
       <NavItem>
+        <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
+          Order Approvals
+        </ExactNavLink>
+      </NavItem>
+      <NavItem>
         <ExactNavLink
           className={locationStartsWith('/admin/system-status') ? 'pf-m-current' : ''}
           to="/admin/system-status"
@@ -268,6 +292,7 @@ const Navigation: React.FC = () => {
       <NavList id="nav-list-simple">
         {catalogNavigation}
         {serviceNavigation}
+        {approvalsNavigation}
         {activityNavigation}
         {multiWorkshopNavigation}
         {whiteGloveNavigation}
