@@ -43,6 +43,7 @@ import '@app/Catalog/catalog-item-form.css';
 import './white-glove.css';
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+const WHITE_GLOVE_MIN_USERS = 20;
 
 function createBlockedDateValidator(blockedDates: BlockedDateRange[]): (date: Date) => boolean {
   return (date: Date) => {
@@ -67,7 +68,7 @@ const WhiteGloveCreateContent: React.FC = () => {
   const [purpose, setPurpose] = useState('');
   const [explanation, setExplanation] = useState('');
   const [salesforceItems, setSalesforceItems] = useState<SalesforceItem[]>([]);
-  const [numberOfUsers, setNumberOfUsers] = useState<number>(1);
+  const [numberOfUsers, setNumberOfUsers] = useState<number>(WHITE_GLOVE_MIN_USERS);
   const [timezone] = useState(getBrowserTimezone);
   const [eventDate, setEventDate] = useState<Date>(() => new Date(Date.now() + 15 * 24 * 60 * 60 * 1000));
   const [eventEndDate, setEventEndDate] = useState<Date>(() => new Date(Date.now() + 16 * 24 * 60 * 60 * 1000));
@@ -182,6 +183,8 @@ const WhiteGloveCreateContent: React.FC = () => {
     }
   }
 
+  const isBelowMinimumUsers = numberOfUsers < WHITE_GLOVE_MIN_USERS;
+
   const isFormValid =
     !!eventName.trim() &&
     (needConsultation || selectedCatalogItems.length > 0) &&
@@ -189,7 +192,8 @@ const WhiteGloveCreateContent: React.FC = () => {
     !!purpose &&
     !!deliveryMode &&
     !!audienceType &&
-    salesforceItems.length > 0;
+    salesforceItems.length > 0 &&
+    numberOfUsers >= WHITE_GLOVE_MIN_USERS;
 
   return (
     <>
@@ -326,6 +330,22 @@ const WhiteGloveCreateContent: React.FC = () => {
               onChange={(value) => setNumberOfUsers(value)}
               onChangeDelay={500}
             />
+            {isBelowMinimumUsers && (
+              <Alert
+                variant="info"
+                isInline
+                title={`White Glove is designed for events of ${WHITE_GLOVE_MIN_USERS} or more attendees`}
+                style={{ marginTop: '8px' }}
+              >
+                <p>
+                  For a smaller group, you can{' '}
+                  <Button variant="link" isInline onClick={() => navigate('/catalog')}>
+                    order your workshop directly from the Catalog
+                  </Button>{' '}
+                  and set it up yourself with exactly the number of seats you need.
+                </p>
+              </Alert>
+            )}
           </FormGroup>
 
           {wgBlockedDates.length > 0 && (

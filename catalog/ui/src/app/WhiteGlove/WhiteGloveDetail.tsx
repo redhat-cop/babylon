@@ -120,6 +120,8 @@ function getProgressVariant(
   return 'pending';
 }
 
+const WHITE_GLOVE_MIN_USERS = 20;
+
 function isCurrent(stepState: string, currentState: string): boolean {
   if (currentState === 'rejected' && stepState === 'rejected') return true;
   if (currentState === 'approved' && stepState === 'approved') return true;
@@ -970,6 +972,18 @@ const WhiteGloveDetailContent: React.FC = () => {
                       }
                       onChangeDelay={500}
                     />
+                    {(wgr.spec.numberOfUsers || 0) < WHITE_GLOVE_MIN_USERS && (
+                      <Alert
+                        variant="info"
+                        isInline
+                        isPlain
+                        title={`This request is for fewer than ${WHITE_GLOVE_MIN_USERS} attendees`}
+                        style={{ marginTop: '8px' }}
+                      >
+                        White Glove is designed for events of {WHITE_GLOVE_MIN_USERS} or more. A workshop this size can be
+                        ordered directly from the <Link to="/catalog">Catalog</Link>.
+                      </Alert>
+                    )}
                   </DescriptionListDescription>
                 </DescriptionListGroup>
 
