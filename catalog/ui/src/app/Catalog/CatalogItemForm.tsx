@@ -1662,12 +1662,6 @@ const CatalogItemFormData: React.FC<{ catalogItemName: string; catalogNamespaceN
             ) : null}
           </Alert>
         ) : null}
-        {submitsOrder && !orderUnsupportedReason ? (
-          <p style={{ marginBottom: 'var(--pf-t--global--spacer--sm)' }}>
-            Some catalog items need manager approval before provisioning starts. You can follow your order under My
-            Services, Orders.
-          </p>
-        ) : null}
         <ActionList>
           <ActionListItem>
             <Button
