@@ -454,15 +454,15 @@ async def manage_tenant_cluster_pool(tenant_cluster_pool, logger) -> None:
     ):
         return
 
-    # Give up provisioning clusters for a workshop if there are multiple failures
+    # Give up provisioning clusters for a workshop if there is more than 1 failure
     if (
         tenant_cluster_pool.workshop_name is not None and
         failed_cluster_count > 1
     ):
         return
 
-    # Give up provisioning clusters if there are more than 5 failures
-    if failed_cluster_count > 5:
+    # Give up provisioning shared clusters if there are more than 3 failures
+    if failed_cluster_count > 3:
         return
 
     # Don't create a cluster if one was created within the last 10 minutes
