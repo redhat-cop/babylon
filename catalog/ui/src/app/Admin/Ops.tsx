@@ -166,6 +166,7 @@ import {
 } from '@app/Admin/Ops/opsHistory';
 import { ALERT_AUTO_DISMISS_MS, shouldAutoDismiss } from '@app/Admin/Ops/alertPolicy';
 import { getProvisionJobUrl } from '@app/Admin/Ops/provisionJobUrl';
+import { selectScaleDownDeletions } from '@app/Admin/Ops/scaleDown';
 // Force webpack to include Timeline
 if (typeof window !== 'undefined') (window as Window & { __TIMELINE__?: unknown }).__TIMELINE__ = WorkshopTimeline;
 
@@ -2028,7 +2029,8 @@ const Ops: React.FC = () => {
     setScaleConfirmText('');
     setScaleLoading(true);
     let ok = 0,
-      fail = 0;
+      fail = 0,
+      scaleShortfall = 0;
     for (const ws of operationTargets) {
       try {
         const provResp = (await fetcher(
@@ -2038,78 +2040,79 @@ const Ops: React.FC = () => {
           }),
         )) as WorkshopProvisionList;
         const provs = provResp.items;
-        const isSingle = provs.length === 1;
+        const oldCounts = provs.map((p) => p.spec?.count ?? 0);
+        const assignedPerProv = provs.map((p) => workshopProvisionAssignedCount(p));
+        const newCounts =
+          provs.length === 1
+            ? [scaleCount]
+            : provs.length > 1
+              ? distributeProvisionCountsRespectingAssigned(oldCounts, scaleCount, assignedPerProv)
+              : [];
 
-        if (isSingle) {
-          const prov = provs[0];
-          const currentSpecCount = prov.spec?.count ?? 0;
-          if (currentSpecCount !== scaleCount) {
+        for (let i = 0; i < provs.length; i++) {
+          if (newCounts[i] !== oldCounts[i]) {
             await patchWorkshopProvision({
-              name: prov.metadata.name,
-              namespace: prov.metadata.namespace,
-              patch: { spec: { count: scaleCount } },
+              name: provs[i].metadata.name,
+              namespace: provs[i].metadata.namespace,
+              patch: { spec: { count: newCounts[i] } },
             });
-          }
-        } else if (provs.length > 1) {
-          const oldCounts = provs.map((p) => p.spec?.count ?? 0);
-          const assignedPerProv = provs.map((p) => workshopProvisionAssignedCount(p));
-          const newCounts = distributeProvisionCountsRespectingAssigned(oldCounts, scaleCount, assignedPerProv);
-          for (let i = 0; i < provs.length; i++) {
-            if (newCounts[i] !== oldCounts[i]) {
-              await patchWorkshopProvision({
-                name: provs[i].metadata.name,
-                namespace: provs[i].metadata.namespace,
-                patch: { spec: { count: newCounts[i] } },
-              });
-            }
           }
         }
 
         if (isScaleDown || isScaleZero) {
-          const rcResp = (await fetcher(
-            apiPaths.RESOURCE_CLAIMS({
-              namespace: ws.metadata.namespace,
-              labelSelector: `${BABYLON_DOMAIN}/workshop=${ws.metadata.name}`,
-              limit: 500,
-            }),
-          )) as ResourceClaimList;
-          const liveRcs = rcResp.items.filter((rc) => !rc.metadata.deletionTimestamp);
-
-          const totalNewCount = isSingle
-            ? scaleCount
-            : (() => {
-                const oldCounts = provs.map((p) => p.spec?.count ?? 0);
-                const assignedPerProv = provs.map((p) => workshopProvisionAssignedCount(p));
-                return distributeProvisionCountsRespectingAssigned(oldCounts, scaleCount, assignedPerProv).reduce(
-                  (a, b) => a + b,
-                  0,
-                );
-              })();
-
-          const excess = liveRcs.length - totalNewCount;
-          if (excess > 0) {
+          // Deletion is scoped per provision (GPTEINFRA-19141): only provisions whose
+          // count actually dropped lose claims, and only their own delta. The previous
+          // workshop-wide pool deleted claims belonging to provisions that were never
+          // scaled — shared clusters above all, since they are never "assigned".
+          const removeUsedFirst = scaleDownPreference === 'used';
+          const assignmentsLoaded = platformMode ? platformAssignItems != null : perWsAssignData != null;
+          if (removeUsedFirst || assignmentsLoaded) {
             const assignments = assignmentsByWorkshop.get(wsKey(ws)) ?? [];
             const assignedRcNames = new Set(
               assignments
                 .filter((a) => a.spec?.assignment)
                 .map((a) => a.spec?.resourceClaimName)
-                .filter(Boolean),
+                .filter(Boolean) as string[],
             );
 
-            const sorted = [...liveRcs].sort((a, b) => {
-              const aAssigned = assignedRcNames.has(a.metadata.name) ? 1 : 0;
-              const bAssigned = assignedRcNames.has(b.metadata.name) ? 1 : 0;
-              return scaleDownPreference === 'unused' ? aAssigned - bAssigned : bAssigned - aAssigned;
-            });
+            for (let i = 0; i < provs.length; i++) {
+              if (newCounts[i] >= oldCounts[i]) continue;
+              const rcResp = (await fetcher(
+                apiPaths.RESOURCE_CLAIMS({
+                  namespace: ws.metadata.namespace,
+                  labelSelector: `${BABYLON_DOMAIN}/workshop-provision=${provs[i].metadata.name}`,
+                  limit: 500,
+                }),
+              )) as ResourceClaimList;
+              const liveRcs = rcResp.items.filter((rc) => !rc.metadata.deletionTimestamp);
+              const excess = liveRcs.length - newCounts[i];
+              if (excess <= 0) continue;
 
-            const toDelete = sorted.slice(0, excess);
-            for (const rc of toDelete) {
-              try {
-                await deleteResourceClaim(rc);
-              } catch {
-                /* best-effort */
+              const selection = selectScaleDownDeletions(
+                liveRcs.map((rc) => ({
+                  name: rc.metadata.name,
+                  deleting: !!rc.metadata.deletionTimestamp,
+                  state: rc.status?.summary?.state ?? null,
+                  assigned: assignedRcNames.has(rc.metadata.name),
+                })),
+                excess,
+                { removeUsedFirst },
+              );
+              for (const name of selection.toDelete) {
+                const rc = liveRcs.find((r) => r.metadata.name === name);
+                if (!rc) continue;
+                try {
+                  await deleteResourceClaim(rc);
+                } catch {
+                  /* best-effort */
+                }
               }
+              if (selection.shortfall > 0) scaleShortfall += selection.shortfall;
             }
+          } else {
+            // Assignments not loaded: without them every claim looks unassigned,
+            // which is exactly how live clusters got destroyed. Refuse to guess.
+            scaleShortfall++;
           }
         }
 
@@ -2122,8 +2125,12 @@ const Ops: React.FC = () => {
     mutateWorkshops();
     mutateProvisions();
     recordHistory('scale', operationTargets, ok, fail, { detail: `count=${scaleCount}` });
-    if (fail === 0) addAlert(AlertVariant.success, `Scaled ${ok} workshop(s) to ${scaleCount} instances`);
-    else addAlert(AlertVariant.danger, `Scale: ${ok} succeeded, ${fail} failed`);
+    const shortfallNote =
+      scaleShortfall > 0
+        ? ` — ${scaleShortfall} claim(s) protected (assigned, in-flight, or assignments not loaded); remove manually if intended`
+        : '';
+    if (fail === 0) addAlert(AlertVariant.success, `Scaled ${ok} workshop(s) to ${scaleCount} instances${shortfallNote}`);
+    else addAlert(AlertVariant.danger, `Scale: ${ok} succeeded, ${fail} failed${shortfallNote}`);
   };
 
   const handleRedeployFailed = async () => {
