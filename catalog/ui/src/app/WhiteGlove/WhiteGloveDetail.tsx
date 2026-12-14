@@ -119,6 +119,8 @@ function getProgressVariant(
   return 'pending';
 }
 
+const WHITE_GLOVE_MIN_USERS = 20;
+
 function isCurrent(stepState: string, currentState: string): boolean {
   if (currentState === 'rejected' && stepState === 'rejected') return true;
   if (currentState === 'approved' && stepState === 'approved') return true;
@@ -969,6 +971,18 @@ const WhiteGloveDetailContent: React.FC = () => {
                       }
                       onChangeDelay={500}
                     />
+                    {(wgr.spec.numberOfUsers || 0) < WHITE_GLOVE_MIN_USERS && (
+                      <Alert
+                        variant="warning"
+                        isInline
+                        isPlain
+                        title={`White Glove workshops require a minimum of ${WHITE_GLOVE_MIN_USERS} users`}
+                        style={{ marginTop: '8px' }}
+                      >
+                        We don&apos;t provide dedicated support for small workshops. For fewer than{' '}
+                        {WHITE_GLOVE_MIN_USERS} users, please use the standard order flow via the Catalog.
+                      </Alert>
+                    )}
                   </DescriptionListDescription>
                 </DescriptionListGroup>
 
