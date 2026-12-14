@@ -67,6 +67,7 @@ import CatalogItemIcon from '@app/Catalog/CatalogItemIcon';
 import CatalogItemSelectorModal from '@app/components/CatalogItemSelectorModal';
 import SalesforceItemsField from '@app/components/SalesforceItemsField';
 import useSession from '@app/utils/useSession';
+import WgrEditableTextField from './WgrEditableTextField';
 import './white-glove.css';
 
 function stateLabel(state: string): string {
@@ -748,12 +749,12 @@ const WhiteGloveDetailContent: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Event Title</DescriptionListTerm>
                   <DescriptionListDescription>
-                    <TextInput
+                    <WgrEditableTextField
                       id="detail-displayName"
                       className="wg-admin-input"
                       value={wgr.spec.displayName || ''}
                       isDisabled={!isAdmin}
-                      onChange={(_e, v) => debouncedPatchSpec({ displayName: v }, `Updated "Event Title" to: ${v}`)}
+                      onSave={(v) => patchSpec({ displayName: v }, `Updated "Event Title" to: ${v}`)}
                     />
                   </DescriptionListDescription>
                 </DescriptionListGroup>
@@ -1099,12 +1100,13 @@ const WhiteGloveDetailContent: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Notes</DescriptionListTerm>
                   <DescriptionListDescription>
-                    <TextArea
+                    <WgrEditableTextField
+                      multiline
                       id="detail-notes"
                       className="wg-admin-input"
                       isDisabled={!isAdmin}
                       value={wgr.spec.notes || ''}
-                      onChange={(_e, v) => debouncedPatchSpec({ notes: v || null }, `Updated "Notes"`)}
+                      onSave={(v) => patchSpec({ notes: v || null }, `Updated "Notes"`)}
                       placeholder="Special requirements (optional)"
                       rows={4}
                     />
