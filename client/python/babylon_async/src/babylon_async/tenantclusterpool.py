@@ -205,6 +205,30 @@ class TenantClusterPool(K8sObject):
                     continue
             return
 
+    async def set_cluster_provisioning_concurrency(self,
+        concurrency:int,
+    ) -> None:
+        """Set cluster provisioning concurrency to specified value"""
+        await self.patch({
+            "spec": {
+                "clusterProvisioning": {
+                    "concurrency": concurrency,
+                }
+            }
+        })
+
+    async def set_cluster_provisioning_start_delay(self,
+        start_delay:int,
+    ) -> None:
+        """Set cluster start delay to specified value"""
+        await self.patch({
+            "spec": {
+                "clusterProvisioning": {
+                    "startDelay": start_delay,
+                }
+            }
+        })
+
     async def set_cluster_resource_claim_state(self,
         resource_claim_name:str,
         resource_claim_state:str,
@@ -362,11 +386,24 @@ class TenantClusterPoolSpecClusterProvisioning:
         self._definition = definition
 
     @property
+    def concurrency(self) -> int:
+        """Return maximum concurrency for cluster creation. This is the most
+        unready ResourceClaims for clusters that are allowed to start
+        another. Default 10 if not set."""
+        return self._definition.get('concurrency', 10)
+
+    @property
     def provider(self) -> TenantClusterPoolSpecClusterProvisioningProvider:
         """Configuration for provisioning clusters which provide capacity for tenants."""
         return TenantClusterPoolSpecClusterProvisioningProvider(
             self._definition['provider'],
         )
+
+    @property
+    def start_delay(self) -> int:
+        """Return start delay between ResourceClaim creation for clusters.
+        Default 10 minutes if not set."""
+        return self._definition.get('startDelay', 600)
 
 
 class TenantClusterPoolSpecClusterProvisioningProvider:
@@ -432,6 +469,11 @@ class TenantClusterPoolSpecSandboxHost:
         return self._definition['max_placements']
 
     @property
+    def quota_required(self) -> bool:
+        """Configure whether tenant sandbox request must include quota."""
+        return self._definition.get('quota_required', False)
+
+    @property
     def worker_sizing(self) -> TenantClusterPoolSpecSandboxHostWorkerSizing | None:
         """Configuration for sizing the worker count of the provisioned clusters from the pool."""
         worker_sizing = self._definition.get('worker_sizing', None)
@@ -440,11 +482,6 @@ class TenantClusterPoolSpecSandboxHost:
             return None
 
         return TenantClusterPoolSpecSandboxHostWorkerSizing(worker_sizing)
-
-    @property
-    def quota_required(self) -> bool:
-        """Configure whether tenant sandbox request must include quota."""
-        return self._definition.get('quota_required', False)
 
 
 class TenantClusterPoolSpecSandboxHostWorkerSizing:

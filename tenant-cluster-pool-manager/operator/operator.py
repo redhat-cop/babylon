@@ -438,7 +438,12 @@ async def manage_tenant_cluster_pool(tenant_cluster_pool, logger) -> None:
     """Manage TenantClusterPool"""
 
     # First manage current clusters...
-    (available_placement_count, cluster_count, failed_cluster_count, latest_creation_datetime
+    (
+        available_placement_count,
+        cluster_count,
+        pending_cluster_count,
+        failed_cluster_count,
+        latest_creation_datetime
     ) = await manage_tenant_cluster_pool_clusters(
         tenant_cluster_pool, logger
     )
@@ -461,12 +466,17 @@ async def manage_tenant_cluster_pool(tenant_cluster_pool, logger) -> None:
     ):
         return
 
-    # Don't create a cluster if one was created within the last 10 minutes
-    # NOTE: Perhaps make this configurable in a future release?
+    # Don't create a cluster if one was created within the configured start delay
     if (
         latest_creation_datetime is not None and
-        (datetime.now(timezone.utc) - latest_creation_datetime).total_seconds() < 600
+        (
+            datetime.now(timezone.utc) - latest_creation_datetime
+        ).total_seconds() < tenant_cluster_pool.cluster_provisioning.start_delay
     ):
+        return
+
+    # Don't create a cluster if at or above concurrency limit
+    if pending_cluster_count >= tenant_cluster_pool.cluster_provisioning.concurrency:
         return
 
     if (
@@ -568,17 +578,19 @@ async def manage_tenant_cluster_pool_cluster_with_resource_claim(
     )
 
 
-async def manage_tenant_cluster_pool_clusters(tenant_cluster_pool, logger) -> (int, int, datetime):
+async def manage_tenant_cluster_pool_clusters(tenant_cluster_pool, logger) -> (int, int, int, int, datetime):
     """Manage clusers associated with TenantClusterPool
 
     Return:
         - int: available placement count
         - int: cluster count
+        - int: pending cluster count
         - int: failed cluster count
         - datetime: when most recent cluster was created
     """
     total_available_placement_count = 0
     cluster_count = 0
+    pending_cluster_count = 0
     failed_cluster_count = 0
     latest_creation_datetime = None
     for cluster in tenant_cluster_pool.clusters:
@@ -588,14 +600,25 @@ async def manage_tenant_cluster_pool_clusters(tenant_cluster_pool, logger) -> (i
         if resource_claim is not None:
             if latest_creation_datetime is None or latest_creation_datetime < resource_claim.creation_datetime:
                 latest_creation_datetime = resource_claim.creation_datetime
-        # Only count clusters running on pending provision success
-        if cluster_state in (ClusterState.STARTED, ClusterState.PENDING):
+        # Cluster is started and should contribute placement capacity
+        if cluster_state == ClusterState.STARTED:
             cluster_count += 1
+        # Cluster is pending successful provision completion
+        if cluster_state == ClusterState.PENDING:
+            cluster_count += 1
+            pending_cluster_count += 1
+        # Cluster just failed or failed and detached and does not count towards total
         if cluster_state in (ClusterState.FAILED, ClusterState.DETACHED):
             failed_cluster_count += 1
         total_available_placement_count += available_placement_count
 
-    return total_available_placement_count, cluster_count, failed_cluster_count, latest_creation_datetime
+    return (
+        total_available_placement_count,
+        cluster_count,
+        pending_cluster_count,
+        failed_cluster_count,
+        latest_creation_datetime
+    )
 
 async def provision_cluster_for_tenant_cluster_pool(tenant_cluster_pool, logger):
     """Provision a new cluster for TenantClusterPool"""
