@@ -973,14 +973,14 @@ const WhiteGloveDetailContent: React.FC = () => {
                     />
                     {(wgr.spec.numberOfUsers || 0) < WHITE_GLOVE_MIN_USERS && (
                       <Alert
-                        variant="warning"
+                        variant="info"
                         isInline
                         isPlain
-                        title={`White Glove workshops require a minimum of ${WHITE_GLOVE_MIN_USERS} users`}
+                        title={`This request is for fewer than ${WHITE_GLOVE_MIN_USERS} attendees`}
                         style={{ marginTop: '8px' }}
                       >
-                        We don&apos;t provide dedicated support for small workshops. For fewer than{' '}
-                        {WHITE_GLOVE_MIN_USERS} users, please use the standard order flow via the Catalog.
+                        White Glove is designed for events of {WHITE_GLOVE_MIN_USERS} or more. A workshop this size can be
+                        ordered directly from the <Link to="/catalog">Catalog</Link>.
                       </Alert>
                     )}
                   </DescriptionListDescription>

@@ -332,18 +332,17 @@ const WhiteGloveCreateContent: React.FC = () => {
             />
             {isBelowMinimumUsers && (
               <Alert
-                variant="warning"
+                variant="info"
                 isInline
-                title={`White Glove workshops require a minimum of ${WHITE_GLOVE_MIN_USERS} users`}
+                title={`White Glove is designed for events of ${WHITE_GLOVE_MIN_USERS} or more attendees`}
                 style={{ marginTop: '8px' }}
               >
                 <p>
-                  We don&apos;t provide dedicated support for small workshops. For fewer than {WHITE_GLOVE_MIN_USERS}{' '}
-                  users, please order using the{' '}
+                  For a smaller group, you can{' '}
                   <Button variant="link" isInline onClick={() => navigate('/catalog')}>
-                    standard order flow
+                    order your workshop directly from the Catalog
                   </Button>{' '}
-                  via the Catalog.
+                  and set it up yourself with exactly the number of seats you need.
                 </p>
               </Alert>
             )}

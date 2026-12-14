@@ -155,6 +155,25 @@ describe('WhiteGloveCreate', () => {
     });
   });
 
+  test('guides smaller groups to the Catalog when below 20 attendees', async () => {
+    await render(<WhiteGloveCreate />, {
+      history: createMemoryHistory({ initialEntries: ['/white-glove/create'] }),
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Number of Users/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/White Glove is designed for events of 20 or more attendees/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Minus' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('White Glove is designed for events of 20 or more attendees')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'order your workshop directly from the Catalog' })).toBeInTheDocument();
+    expect(screen.getByText('Submit Request').closest('button')).toBeDisabled();
+  });
+
   test('renders share with email field', async () => {
     await render(<WhiteGloveCreate />, {
       history: createMemoryHistory({ initialEntries: ['/white-glove/create'] }),
