@@ -35,10 +35,15 @@ def stored_wgr(spec, annotations=None):
 
 class JiraWgrTests(unittest.IsolatedAsyncioTestCase):
     async def create_ticket(self, search_results, post_responses, body=None, wgr=None, get_error=None,
-                            patch_errors=None, request_body=None):
-        """Call POST /api/jira/wgr; `body` is the stored WGR spec the ticket is built from."""
+                            patch_errors=None, request_body=None, request_type_id='rt-77'):
+        """Call POST /api/jira/wgr; `body` is the stored WGR spec the ticket is built from.
+
+        `search_results` are the GET responses in call order: user searches, then (when
+        `request_type_id` is None) the JSM service desk and request type lookups. An item
+        may be a `(status, payload)` tuple; a bare payload means status 200.
+        """
         http = MagicMock()
-        http.get.side_effect = [ctx(200, r) for r in search_results]
+        http.get.side_effect = [ctx(*r) if isinstance(r, tuple) else ctx(200, r) for r in search_results]
         http.post.side_effect = [ctx(status, payload) for status, payload in post_responses]
         client = MagicMock()
         client.__aenter__ = AsyncMock(return_value=http)
@@ -59,12 +64,17 @@ class JiraWgrTests(unittest.IsolatedAsyncioTestCase):
              patch.object(catalog_app, 'jira_client_id', 'client-id'), \
              patch.object(catalog_app, 'jira_client_secret', 'client-secret'), \
              patch.object(catalog_app, 'jira_cloud_id', 'cloud-id'), \
+             patch.object(catalog_app, 'jira_project_key', 'RHDPSPPT'), \
+             patch.object(catalog_app, 'jira_request_type_field', 'customfield_10010'), \
+             patch.object(catalog_app, 'jira_wgr_request_type_id', request_type_id), \
+             patch.object(catalog_app, 'jira_wgr_request_type_name', 'White Glove Workshops'), \
              patch.object(catalog_app, '_jira_access_token', AsyncMock(return_value='oauth-token')), \
              patch.object(catalog_app, 'audit_log', MagicMock()), \
              patch.object(catalog_app, 'proxy_api_client', MagicMock(return_value=api_client)), \
              patch.object(catalog_app.kubernetes_asyncio.client, 'CustomObjectsApi', MagicMock(return_value=k8s)), \
              patch.object(catalog_app.aiohttp, 'ClientSession', return_value=client):
             response = await catalog_app.create_jira_wgr_ticket(request)
+            self.cached_request_type_id = catalog_app.jira_wgr_request_type_id
         posted = [json.loads(c.kwargs['data'])['fields'] for c in http.post.call_args_list]
         return json.loads(response.text), posted
 
@@ -201,6 +211,66 @@ class JiraWgrTests(unittest.IsolatedAsyncioTestCase):
                 [[jira_user('jane', REQUESTER)]],
                 [(400, {'errors': {'summary': 'required'}})],
             )
+
+    async def test_configured_request_type_is_set_without_lookup(self):
+        _, posted = await self.create_ticket([[jira_user('jane', REQUESTER)]], [(201, {'key': 'RHDPSPPT-1'})])
+        self.assertEqual(posted[0]['customfield_10010'], 'rt-77')
+        # Only the requester search: no Service Management lookup.
+        self.assertEqual(self.http.get.call_count, 1)
+
+    async def test_request_type_is_resolved_by_name_and_cached(self):
+        _, posted = await self.create_ticket(
+            [
+                [jira_user('jane', REQUESTER)],
+                {'values': [{'id': '5', 'projectKey': 'OTHER'}, {'id': '12', 'projectKey': 'RHDPSPPT'}]},
+                {'values': [{'id': '301', 'name': 'White Glove Workshops (old)'},
+                            {'id': '302', 'name': 'white glove workshops'}]},
+            ],
+            [(201, {'key': 'RHDPSPPT-1'})],
+            request_type_id=None,
+        )
+        self.assertEqual(posted[0]['customfield_10010'], '302')
+        self.assertEqual(self.cached_request_type_id, '302')
+        desk_call, type_call = self.http.get.call_args_list[1:]
+        self.assertEqual(desk_call.args[0], 'https://api.atlassian.com/ex/jira/cloud-id/rest/servicedeskapi/servicedesk')
+        self.assertEqual(type_call.args[0],
+                         'https://api.atlassian.com/ex/jira/cloud-id/rest/servicedeskapi/servicedesk/12/requesttype')
+        self.assertEqual(type_call.kwargs['params']['searchQuery'], 'White Glove Workshops')
+
+    async def test_unknown_request_type_still_creates_ticket(self):
+        result, posted = await self.create_ticket(
+            [
+                [jira_user('jane', REQUESTER)],
+                {'values': [{'id': '12', 'projectKey': 'RHDPSPPT'}]},
+                {'values': [{'id': '301', 'name': 'Something Else'}]},
+            ],
+            [(201, {'key': 'RHDPSPPT-4'})],
+            request_type_id=None,
+        )
+        self.assertEqual(result['key'], 'RHDPSPPT-4')
+        self.assertNotIn('customfield_10010', posted[0])
+        self.assertIsNone(self.cached_request_type_id)
+
+    async def test_failed_service_desk_lookup_still_creates_ticket(self):
+        result, posted = await self.create_ticket(
+            [[jira_user('jane', REQUESTER)], (403, {'errorMessage': 'scope'})],
+            [(201, {'key': 'RHDPSPPT-5'})],
+            request_type_id=None,
+        )
+        self.assertEqual(result['key'], 'RHDPSPPT-5')
+        self.assertNotIn('customfield_10010', posted[0])
+
+    async def test_rejected_request_type_is_dropped_and_retried(self):
+        result, posted = await self.create_ticket(
+            [[jira_user('jane', REQUESTER)]],
+            [
+                (400, {'errors': {'customfield_10010': 'Invalid request type'}}),
+                (201, {'key': 'RHDPSPPT-6'}),
+            ],
+        )
+        self.assertEqual(result['key'], 'RHDPSPPT-6')
+        self.assertEqual(posted[0]['customfield_10010'], 'rt-77')
+        self.assertNotIn('customfield_10010', posted[1])
 
     async def test_share_with_dedupes_requester(self):
         _, posted = await self.create_ticket(

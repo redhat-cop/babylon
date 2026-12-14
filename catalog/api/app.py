@@ -55,6 +55,13 @@ jira_client_id = os.environ.get('JIRA_CLIENT_ID')
 jira_client_secret = os.environ.get('JIRA_CLIENT_SECRET')
 jira_cloud_id = os.environ.get('JIRA_CLOUD_ID')
 jira_project_key = os.environ.get('JIRA_PROJECT_KEY', 'RHDPSPPT')
+# JSM "Customer Request Type" for WGR tickets. Untyped tickets fall back to the
+# project's default SLA, so every WGR ticket is created with this request type.
+# JIRA_WGR_REQUEST_TYPE_ID skips the lookup; otherwise the id is resolved once
+# by name through the Service Management API and cached.
+jira_request_type_field = os.environ.get('JIRA_REQUEST_TYPE_FIELD', 'customfield_10010')
+jira_wgr_request_type_id = os.environ.get('JIRA_WGR_REQUEST_TYPE_ID')
+jira_wgr_request_type_name = os.environ.get('JIRA_WGR_REQUEST_TYPE_NAME', 'White Glove Workshops')
 atlassian_api_url = os.environ.get('ATLASSIAN_API_URL', 'https://api.atlassian.com')
 atlassian_token_url = os.environ.get('ATLASSIAN_TOKEN_URL', 'https://auth.atlassian.com/oauth/token')
 jira_oauth_token = {'access_token': None, 'expires_at': 0}
@@ -1167,13 +1174,64 @@ async def _jira_create_issue(jira_fields, jira_headers, session):
                 rejected = set((json.loads(error_body).get('errors') or {}).keys())
             except (ValueError, AttributeError):
                 rejected = set()
-        droppable = rejected & _JIRA_WGR_OPTIONAL_FIELDS & set(fields)
+        droppable = rejected & (_JIRA_WGR_OPTIONAL_FIELDS | {jira_request_type_field}) & set(fields)
         if not rejected or rejected - droppable:
             logging.error(f"Jira API error ({resp.status}): {error_body}")
             raise web.HTTPBadGateway(reason=f"Failed to create Jira ticket: {resp.status}")
         logging.warning(f"Jira rejected optional fields {sorted(droppable)}, retrying without them: {error_body}")
         for field in droppable:
             fields.pop(field, None)
+
+
+async def _jira_wgr_request_type_id(jira_headers, session):
+    """Return the JSM request type id for WGR tickets, or None if it cannot be resolved.
+
+    Uses JIRA_WGR_REQUEST_TYPE_ID when set. Otherwise finds the service desk for
+    jira_project_key and the request type named jira_wgr_request_type_name, and
+    caches the id for the life of the process. A failed lookup is not cached, so
+    the next ticket retries it.
+    """
+    global jira_wgr_request_type_id
+    if jira_wgr_request_type_id:
+        return jira_wgr_request_type_id
+
+    async with session.get(
+        jira_api_url("/rest/servicedeskapi/servicedesk"),
+        headers=jira_headers,
+        params={"limit": 100},
+    ) as resp:
+        if resp.status != 200:
+            logging.warning(f"JSM service desk lookup failed ({resp.status}); WGR ticket will have no request type")
+            return None
+        service_desks = (await resp.json()).get('values') or []
+    service_desk_id = next(
+        (sd.get('id') for sd in service_desks if sd.get('projectKey') == jira_project_key), None
+    )
+    if not service_desk_id:
+        logging.warning(f"No JSM service desk found for project {jira_project_key}; WGR ticket will have no request type")
+        return None
+
+    async with session.get(
+        jira_api_url(f"/rest/servicedeskapi/servicedesk/{quote(str(service_desk_id), safe='')}/requesttype"),
+        headers=jira_headers,
+        params={"searchQuery": jira_wgr_request_type_name, "limit": 50},
+    ) as resp:
+        if resp.status != 200:
+            logging.warning(f"JSM request type lookup failed ({resp.status}); WGR ticket will have no request type")
+            return None
+        request_types = (await resp.json()).get('values') or []
+    wanted = jira_wgr_request_type_name.strip().lower()
+    request_type_id = next(
+        (rt.get('id') for rt in request_types if (rt.get('name') or '').strip().lower() == wanted), None
+    )
+    if not request_type_id:
+        logging.warning(
+            f"JSM request type '{jira_wgr_request_type_name}' not found in project {jira_project_key}; "
+            "WGR ticket will have no request type"
+        )
+        return None
+    jira_wgr_request_type_id = str(request_type_id)
+    return jira_wgr_request_type_id
 
 
 def _jira_requester_paragraph(requester_email, requester_jira_user):
@@ -1421,7 +1479,13 @@ async def _create_jira_wgr_ticket(request, user, wgr):
         if sf_ids_str:
             jira_fields["customfield_10933"] = sf_ids_str
 
+        request_type_id = await _jira_wgr_request_type_id(jira_headers, session)
+        if request_type_id:
+            jira_fields[jira_request_type_field] = request_type_id
+
         result, created_fields = await _jira_create_issue(jira_fields, jira_headers, session)
+        if request_type_id and jira_request_type_field not in created_fields:
+            logging.warning(f"Jira rejected request type {request_type_id}; WGR ticket {result.get('key')} has no request type")
 
     ticket_key = result['key']
     ticket_url = f"{jira_base_url}/browse/{ticket_key}"
@@ -1431,6 +1495,7 @@ async def _create_jira_wgr_ticket(request, user, wgr):
         'display_name': display_name,
         'wgr': f"{wgr['metadata']['namespace']}/{wgr['metadata']['name']}",
         'reporter_account_id': created_fields.get('reporter', {}).get('accountId'),
+        'request_type_id': created_fields.get(jira_request_type_field),
     })
 
     return ticket_key, ticket_url
