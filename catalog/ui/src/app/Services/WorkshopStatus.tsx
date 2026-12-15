@@ -5,6 +5,7 @@ import { getResourceClaimStatus } from './ServiceStatus';
 import ResourceClaimStatus from './ResourceClaimStatus';
 import { getAggregateStatus } from './aggregate-status';
 import type { AggregateStatus } from './aggregate-status';
+import useNow from '@app/utils/useNow';
 
 export function getWorkshopAggregateStatus(resourceClaims: ResourceClaim[], expectedCount = 0): AggregateStatus {
   // expectedCount: provisions ordered by the workshop, including those whose ResourceClaims don't exist yet
@@ -15,6 +16,7 @@ const WorkshopStatus: React.FC<{
   resourceClaims: ResourceClaim[];
   expectedCount?: number;
 }> = ({ resourceClaims: allResourceClaims, expectedCount = 0 }) => {
+  useNow(); // status depends on the current time
   const resourceClaims = allResourceClaims.filter((rc) => !rc.metadata.deletionTimestamp);
   if (resourceClaims.length === 1 && expectedCount <= 1) {
     return <ResourceClaimStatus resourceClaim={resourceClaims[0]} />;

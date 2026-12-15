@@ -96,6 +96,7 @@ import {
   parseSalesforceItems,
 } from '@app/util';
 import useSession from '@app/utils/useSession';
+import useNow from '@app/utils/useNow';
 import Modal, { useModal } from '@app/Modal/Modal';
 import CurrencyAmount from '@app/components/CurrencyAmount';
 import LabInterfaceLink from '@app/components/LabInterfaceLink';
@@ -186,7 +187,7 @@ const ComponentDetailsList: React.FC<{
       _provisionMessages ? <RenderedContent content={_provisionMessages} options={{ format: 'asciidoc' }} /> : null,
     [_provisionMessages],
   );
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const [isAdvancedSettingsExpanded, setIsAdvancedSettingsExpanded] = useState(false);
   const advancedSettingsId = useId();
   const [isProvisionJobVarsExpanded, setIsProvisionJobVarsExpanded] = useState(false);
@@ -415,6 +416,7 @@ const ServicesItemComponent: React.FC<{
   const { isAdmin, groups, serviceNamespaces: sessionServiceNamespaces } = useSession().getSession();
   const { mutate: globalMutate, cache } = useSWRConfig();
   const [expanded, setExpanded] = useState([]);
+  const now = useNow();
   const {
     data: resourceClaim,
     mutate,
@@ -1195,8 +1197,7 @@ const ServicesItemComponent: React.FC<{
                       </DescriptionListDescription>
                     </DescriptionListGroup>
 
-                    {/* eslint-disable-next-line @eslint-react/purity -- shows the scheduled start only while it is in the future; must stay current as SWR polling re-renders */}
-                    {startTime && startTime > Date.now() ? (
+                    {startTime && startTime > now ? (
                       <DescriptionListGroup>
                         <DescriptionListTerm>Start</DescriptionListTerm>
                         <DescriptionListDescription>

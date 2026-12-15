@@ -75,6 +75,7 @@ import {
 import OutlinedQuestionCircleIcon from '@patternfly/react-icons/dist/js/icons/outlined-question-circle-icon';
 import ExternalWorkshopModal from './ExternalWorkshopModal';
 import Footer from '@app/components/Footer';
+import useNow from '@app/utils/useNow';
 
 import './multiworkshop-detail.css';
 
@@ -87,6 +88,7 @@ const AssetWorkshopStatus: React.FC<{ workshopName: string; namespace: string; w
   namespace,
   workshop,
 }) => {
+  const now = useNow();
   const { data: resourceClaims, isLoading } = useSWR<ResourceClaim[]>(
     workshopName && namespace
       ? apiPaths.RESOURCE_CLAIMS({
@@ -116,8 +118,7 @@ const AssetWorkshopStatus: React.FC<{ workshopName: string; namespace: string; w
   const orderedCount: number = workshop?.status?.provisionCount?.ordered ?? 0;
   const hasStatus = activeResourceClaims.length > 0 || orderedCount > 0;
   const autoStartTime = workshop ? getWorkshopLifespan(workshop).start : null;
-  // eslint-disable-next-line @eslint-react/purity -- compares scheduled start against the current time; must stay current as SWR polling re-renders the page
-  const isScheduled = autoStartTime && autoStartTime > Date.now();
+  const isScheduled = autoStartTime && autoStartTime > now;
 
   if (isScheduled) {
     return (
@@ -139,6 +140,7 @@ const MultiWorkshopDetail: React.FC = () => {
   const { namespace, name } = useParams();
   const { isAdmin, userNamespace, catalogNamespaces } = useSession().getSession();
   const [activeTab, setActiveTab] = useState<string>('details');
+  const now = useNow();
   const [modalDelete, openModalDelete] = useModal();
   const [modalDeleteAsset, openModalDeleteAsset] = useModal();
 
@@ -945,8 +947,7 @@ const MultiWorkshopDetail: React.FC = () => {
                     </DescriptionListGroup>
                   ) : null}
 
-                  {/* eslint-disable-next-line @eslint-react/purity -- hides the start-date editor once the start time has passed; must stay current as SWR polling re-renders the page */}
-                  {(!multiworkshop.spec.startDate || new Date(multiworkshop.spec.startDate).getTime() > Date.now()) && (
+                  {(!multiworkshop.spec.startDate || new Date(multiworkshop.spec.startDate).getTime() > now) && (
                     <DescriptionListGroup>
                       <DescriptionListTerm>Start provisioning date</DescriptionListTerm>
                       <DescriptionListDescription>

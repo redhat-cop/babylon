@@ -58,6 +58,7 @@ import {
 import SelectableTable from '@app/components/SelectableTable';
 import Modal, { useModal } from '@app/Modal/Modal';
 import useSession from '@app/utils/useSession';
+import useNow from '@app/utils/useNow';
 import Footer from '@app/components/Footer';
 import ProjectSelector from '@app/components/ProjectSelector';
 import ServicesAction from './ServicesAction';
@@ -263,6 +264,7 @@ const ServicesList: React.FC<{
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdmin, authUser, serviceNamespaces: sessionServiceNamespaces } = useSession().getSession();
+  useNow(); // row renderers compare scheduled times against the current time
   const { mutate: globalMutate, cache } = useSWRConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const hasSearch = searchParams.has('search');
