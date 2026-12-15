@@ -42,6 +42,12 @@ spec:
                   capacity for tenants.
                 type: object
                 properties:
+                  concurrency:
+                    description: >-
+                      Maximum number of concurrent provisions for scaling up workshop.
+                      Default: 10
+                    type: integer
+                    minimum: 1
                   provider:
                     type: object
                     properties:
@@ -52,6 +58,12 @@ spec:
                         x-kubernetes-preserve-unknown-fields: true
                     required:
                     - name
+                  startDelay:
+                    description: >-
+                      Number of seconds to delay between starting provisions to prevent flooding the provisioning infrastructure.
+                      Default: 10.
+                    type: integer
+                    minimum: 1
                 required:
                 - provider
               enabled:
