@@ -14,8 +14,8 @@ importers:
   .:
     dependencies:
       '@asciidoctor/core':
-        specifier: ~4.3.0
-        version: 4.3.0
+        specifier: ~4.4.0
+        version: 4.4.0
       '@lexical/code':
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
@@ -284,8 +284,8 @@ packages:
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
 
-  '@asciidoctor/core@4.3.0':
-    resolution: {integrity: sha512-GjUCNKhhMp7Sbp70biHN7dNS9DvnOqdO1Z4XflgQX7NZ9+GtpFglTaZ8R+VlrL9XqzuJ9KJDcq8FlMD8CSzXDw==}
+  '@asciidoctor/core@4.4.0':
+    resolution: {integrity: sha512-9jSrCqFABI1rvpN/hcNEJaPxnkdtAmrqsYHxPH7phCjNNQQ3k2PfK21REgtPDPAvrwKB4XtlU5ZfQ7n72jQeqg==}
     engines: {node: '>=20'}
     peerDependencies:
       highlight.js: ^11.0.0
@@ -5331,7 +5331,7 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
       lru-cache: 10.4.3
 
-  '@asciidoctor/core@4.3.0': {}
+  '@asciidoctor/core@4.4.0': {}
 
   '@babel/code-frame@7.29.17':
     dependencies:
