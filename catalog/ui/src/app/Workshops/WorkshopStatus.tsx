@@ -3,6 +3,8 @@ import type { ResourceClaim } from '@app/types';
 import { getPhaseState, getStatus, InnerStatus } from '@app/Services/ServiceStatus';
 import { getAutoTimes, getMostRelevantResourceAndTemplate } from '@app/Services/service-utils';
 
+import useNow from '@app/utils/useNow';
+
 import '@app/Services/service-status.css';
 
 const codeLevels = [
@@ -32,6 +34,7 @@ const WorkshopStatus: React.FC<{
   totalCount?: number;
   label?: string;
 }> = ({ resourceClaims, totalCount, label = 'Instances' }) => {
+  useNow(); // status depends on the current time
   const resourceClaimsStatus: { uid: string; state: string }[] = [];
   for (let resourceClaim of resourceClaims.filter((rc) => !rc.metadata.deletionTimestamp)) {
     const summary = resourceClaim.status?.summary;

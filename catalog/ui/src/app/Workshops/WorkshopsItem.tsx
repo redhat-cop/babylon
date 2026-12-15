@@ -56,6 +56,7 @@ import {
   READY_BY_LEAD_TIME_MS,
 } from '@app/util';
 import useSession from '@app/utils/useSession';
+import useNow from '@app/utils/useNow';
 import Modal, { useModal } from '@app/Modal/Modal';
 import ResourceClaimDeleteModal from '@app/components/ResourceClaimDeleteModal';
 import WorkshopActionModal from '@app/components/WorkshopActionModal';
@@ -120,6 +121,8 @@ const WorkshopsItemComponent: React.FC<{
   const { cache } = useSWRConfig();
   const [selectedResourceClaims, setSelectedResourceClaims] = useState<ResourceClaim[]>([]);
   const [highlightAutoDestroy, setHighlightAutoDestroy] = useState(false);
+  // Re-render periodically: scheduled/waiting states and the ready-by banner depend on the current time
+  const now = useNow();
   const enableFetchUserNamespaces = isAdmin;
   const isCollaborator = !isAdmin && !sessionServiceNamespaces.some((ns) => ns.name === serviceNamespaceName);
   const enableManageWorkshopProvisions =
@@ -222,6 +225,8 @@ const WorkshopsItemComponent: React.FC<{
           )
         : [],
     {
+      refreshInterval: 15000, // Provision count and start time feed the workshop status
+      compare: compareK8sObjectsArr,
       revalidateOnMount: false, // Don't revalidate on mount
       revalidateIfStale: false, // Don't auto-revalidate stale data
       dedupingInterval: 3000, // Dedupe requests
@@ -375,6 +380,7 @@ const WorkshopsItemComponent: React.FC<{
   async function onServiceStartConfirm() {
     const workshopUpdated = await startWorkshopServices(workshop);
     mutateWorkshop(workshopUpdated);
+    mutateRC();
   }
 
   /**
@@ -390,6 +396,7 @@ const WorkshopsItemComponent: React.FC<{
       instanceResourceClaims,
     );
     mutateWorkshop(workshopUpdated);
+    mutateRC();
   }
 
   /**
@@ -399,6 +406,7 @@ const WorkshopsItemComponent: React.FC<{
   async function onServiceStopConfirm() {
     const workshopUpdated = await stopWorkshop(workshop);
     mutateWorkshop(workshopUpdated);
+    mutateRC();
   }
 
   /**
@@ -432,7 +440,7 @@ const WorkshopsItemComponent: React.FC<{
    */
   async function onModalScheduleAction(date: Date) {
     if (modalState.action === 'scheduleDelete') {
-      const workshopUpdated = setWorkshopLifespanEnd(workshop, date);
+      const workshopUpdated = await setWorkshopLifespanEnd(workshop, date);
       mutateWorkshop(workshopUpdated);
     } else if (modalState.action === 'scheduleStop') {
       const workshopUpdated = await stopWorkshop(workshop, date);
@@ -506,6 +514,8 @@ const WorkshopsItemComponent: React.FC<{
       // Highlight auto-destroy in details after changing ready-by date
       setHighlightAutoDestroy(true);
     }
+    // The workshop-manager propagates schedule changes to ResourceClaims; refresh them so status follows
+    mutateRC();
   }
 
   return (
@@ -642,8 +652,7 @@ const WorkshopsItemComponent: React.FC<{
           </SplitItem>
         </Split>
       </PageSection>
-      {/* eslint-disable-next-line @eslint-react/purity -- current time must be re-read on every render (SWR refresh) so the scheduled state flips once the time passes; freezing it would break that */}
-      {workshop.spec?.lifespan?.readyBy && new Date(workshop.spec.lifespan.readyBy).getTime() > Date.now() ? (
+      {workshop.spec?.lifespan?.readyBy && new Date(workshop.spec.lifespan.readyBy).getTime() > now ? (
         <PageSection hasBodyWrapper={false} key="ready-by-alert">
           <Alert variant="info" isInline title="Scheduled Ready Time">
             This workshop is scheduled to be ready by <LocalTimestamp timestamp={workshop.spec.lifespan.readyBy} />.

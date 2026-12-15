@@ -9,6 +9,7 @@ import ClockIcon from '@patternfly/react-icons/dist/js/icons/clock-icon';
 import HourglassHalfIcon from '@patternfly/react-icons/dist/js/icons/hourglass-half-icon';
 import type { AnarchySubject, ResourceClaim } from '@app/types';
 import { getMostRelevantResourceAndTemplate } from './service-utils';
+import useNow from '@app/utils/useNow';
 
 import './service-status.css';
 
@@ -235,6 +236,7 @@ export function getResourceClaimStatus(resourceClaim: ResourceClaim): {
 const ServiceStatus: React.FC<{
   resourceClaim: ResourceClaim;
 }> = ({ resourceClaim }) => {
+  useNow(); // status depends on the current time
   const { phase, state, errorMessage } = getResourceClaimStatus(resourceClaim);
   if (!errorMessage) {
     return <InnerStatus phase={phase} state={state} />;
