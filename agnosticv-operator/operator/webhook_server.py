@@ -431,6 +431,10 @@ class WebhookServer:
                     merged = pull_request.get('merged', False)
                     safe_merged = self._sanitize_for_log(merged)
                     self.logger.info(f"PR #{pr_number} closed: merged={safe_merged}, state={safe_pr_state}")
+                    # find_matching_repos() returns fresh objects; record the state on the
+                    # cached instance that the polling/cleanup loop uses.
+                    cached_repo = type(agnosticv_repo).cache.get(agnosticv_repo.name, agnosticv_repo)
+                    cached_repo.set_pr_state(pr_number, 'closed_merged' if merged is True else 'closed_unmerged')
                     await self.trigger_pr_cleanup(agnosticv_repo, pr_number, head_ref, merged)
                     results.append({
                         "repo": agnosticv_repo.name,
