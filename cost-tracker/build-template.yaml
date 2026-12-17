@@ -13,8 +13,6 @@ parameters:
   value: https://github.com/redhat-cop/babylon.git
 - name: GIT_REF
   value: main
-- name: KOPF_S2I_IMAGE
-  value: quay.io/redhat-cop/python-kopf-s2i:v1.35
 
 objects:
 - apiVersion: image.openshift.io/v1
@@ -38,14 +36,12 @@ objects:
     resources: {}
     runPolicy: Serial
     source:
-      contextDir: cost-tracker
       git:
         uri: ${GIT_REPO}
         ref: ${GIT_REF}
     strategy:
       type: Docker
       dockerStrategy:
-        from:
-          kind: DockerImage
-          name: ${KOPF_S2I_IMAGE}
+        dockerfilePath: cost-tracker/Dockerfile
+        forcePull: true
     triggers: []

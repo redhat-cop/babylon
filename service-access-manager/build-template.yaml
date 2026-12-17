@@ -36,13 +36,12 @@ objects:
     resources: {}
     runPolicy: Serial
     source:
-      contextDir: service-access-manager
       git:
         uri: ${GIT_REPO}
         ref: ${GIT_REF}
     strategy:
-      type: Source
+      type: Docker
       dockerStrategy:
-        dockerfilePath: Containerfile
+        dockerfilePath: service-access-manager/Containerfile
         forcePull: true
     triggers: []

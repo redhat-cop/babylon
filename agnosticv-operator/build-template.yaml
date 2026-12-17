@@ -36,12 +36,12 @@ objects:
     resources: {}
     runPolicy: Serial
     source:
-      contextDir: agnosticv-operator
       git:
         uri: ${GIT_REPO}
         ref: ${GIT_REF}
     strategy:
       type: Docker
       dockerStrategy:
-        dockerfilePath: Containerfile
+        dockerfilePath: agnosticv-operator/Containerfile
+        forcePull: true
     triggers: []
