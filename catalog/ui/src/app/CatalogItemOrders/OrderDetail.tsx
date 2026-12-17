@@ -23,6 +23,8 @@ import {
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { apiPaths } from '@app/api';
 import useSession from '@app/utils/useSession';
+import useHelpLink from '@app/utils/useHelpLink';
+import useIsInternalUser, { RHDP_SLACK_URL } from '@app/utils/useIsInternalUser';
 import Footer from '@app/components/Footer';
 import LoadingSection from '@app/components/LoadingSection';
 import NotFound from '@app/components/NotFound';
@@ -47,6 +49,27 @@ import OrderStatusLabel from './OrderStatusLabel';
 import OrderTime from './OrderTime';
 import CatalogItemName from './CatalogItemName';
 import ConfirmActionModal from './ConfirmActionModal';
+
+const UrgentRequestHelp: React.FC<{ helpLink: string; showSlack: boolean }> = ({ helpLink, showSlack }) => {
+  if (!helpLink && !showSlack) return null;
+  const ticket = helpLink ? (
+    <a href={helpLink} target="_blank" rel="noopener noreferrer">
+      open a support ticket
+    </a>
+  ) : null;
+  const slack = showSlack ? (
+    <a href={RHDP_SLACK_URL} target="_blank" rel="noopener noreferrer">
+      contact us on Slack
+    </a>
+  ) : null;
+  return (
+    <p>
+      If your request is urgent, please {ticket}
+      {ticket && slack ? ' or ' : null}
+      {slack}.
+    </p>
+  );
+};
 
 type ActionError = { title: string; message: string; variant: 'danger' | 'warning' };
 
@@ -125,6 +148,8 @@ const OrderDetailContent: React.FC<{ namespace: string; name: string }> = ({ nam
   const [modal, setModal] = useState<'cancel' | null>(null);
   const [actionError, setActionError] = useState<ActionError | null>(null);
   const { authUser } = useSession().getSession();
+  const helpLink = useHelpLink();
+  const isInternalUser = useIsInternalUser();
   const { data: order, error, isLoading, mutate } = useSWR<CatalogItemOrder, OrderApiError>(
     [apiPaths.CATALOG_ITEM_ORDER({ namespace, name }), authUser],
     ([path]: [string, string]) => orderFetcher<CatalogItemOrder>(path),
@@ -238,6 +263,9 @@ const OrderDetailContent: React.FC<{ namespace: string; name: string }> = ({ nam
           aria-live="polite"
         >
           <p>{status.description}</p>
+          {order.phase === 'PendingApproval' ? (
+            <UrgentRequestHelp helpLink={helpLink} showSlack={isInternalUser} />
+          ) : null}
           {links.length > 0 ? (
             <p>
               {links.map((link) => (
