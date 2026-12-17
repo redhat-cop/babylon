@@ -22,6 +22,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 from catalog_item_order import notifications_for, still_relevant, subject_for, template_vars
+from recipients import all_internal
 
 SENT = 'sent'
 SKIPPED = 'skipped'
@@ -105,6 +106,8 @@ class OrderNotifier:
 
     def build_message(self, notification, order, catalog_item, to, catalog_namespace_display_name=None):
         variables = template_vars(notification, order, catalog_item, catalog_namespace_display_name)
+        # The footer's Slack link is internal-only.
+        variables['show_slack'] = all_internal(to)
         html = self.render_html(notification.template, variables)
         msg = MIMEMultipart('alternative')
         msg['Subject'] = subject_for(notification, variables)

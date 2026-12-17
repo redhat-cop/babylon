@@ -20,6 +20,7 @@ from catalog_item_order import (  # noqa: E402
     template_vars,
 )
 from catalog_item_order_notifier import OrderNotifier  # noqa: E402
+from recipients import all_internal  # noqa: E402
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 TEMPLATES = Path(__file__).parent / 'operator' / 'templates'
@@ -30,6 +31,7 @@ j2env = jinja2.Environment(
     trim_blocks=True,
     autoescape=jinja2.select_autoescape(['html', 'htm', 'xml'], default_for_string=True),
 )
+j2env.globals['help_link'] = 'https://redhat.atlassian.net/servicedesk/customer/portal/69'
 
 
 def ts(delta=timedelta()):
@@ -229,6 +231,35 @@ class TestTemplates(unittest.TestCase):
                 self.assertIn('Open in portal', html)
                 self.assertIn('https://catalog.example.com/services/ns/svc', html)
 
+    def test_footer_uses_configured_help_link(self):
+        _, _, html = self.render(pending_order())
+        self.assertIn('href="https://redhat.atlassian.net/servicedesk/customer/portal/69"', html)
+        self.assertNotIn('red.ht/open-support', html)
+
+        partner_env = jinja2.Environment(
+            loader=jinja2.FileSystemLoader([str(TEMPLATES)]),
+            trim_blocks=True,
+            autoescape=jinja2.select_autoescape(['html', 'htm', 'xml'], default_for_string=True),
+        )
+        partner_env.globals['help_link'] = 'https://connect.redhat.com/en/support'
+        html = partner_env.get_template('provision-failed.mjml.j2').render(
+            service_display_name='svc', service_url='https://catalog.example.com/services/ns/svc',
+            catalog_namespace={'display_name': 'Cat'}, catalog_item=Mock(display_name='x'),
+            survey_link=None, have_attachments=False,
+        )
+        self.assertIn('href="https://connect.redhat.com/en/support"', html)
+
+
+class TestInternalRecipients(unittest.TestCase):
+    def test_all_internal(self):
+        self.assertTrue(all_internal(['alice@redhat.com']))
+        self.assertTrue(all_internal(['Alice <Alice@RedHat.com>', 'bob@redhat.com']))
+        self.assertFalse(all_internal(['alice@redhat.com', 'partner@example.com']))
+        self.assertFalse(all_internal(['alice@redhat.com.example.com']))
+        self.assertFalse(all_internal(['@redhat.com']))
+        self.assertFalse(all_internal([]))
+        self.assertFalse(all_internal(None))
+
 
 class TestDelivery(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -263,6 +294,21 @@ class TestDelivery(unittest.IsolatedAsyncioTestCase):
         )
         options.update(kwargs)
         return OrderNotifier(**options)
+
+    def test_slack_link_only_for_internal_recipients(self):
+        order = pending_order()
+        notification = notifications_for(order, now=NOW)[0]
+        catalog_item = {'spec': {'displayName': 'Workshop'}}
+        slack = 'redhat.enterprise.slack.com/archives/C04N203SNUW'
+
+        def html_of(msg):
+            return next(part.get_payload(decode=True).decode() for part in msg.get_payload() if part.get_content_subtype() == 'html')
+
+        internal = self.notifier().build_message(notification, order, catalog_item, ['dana@redhat.com'])
+        self.assertIn(slack, html_of(internal))
+        mixed = self.notifier().build_message(notification, order, catalog_item, ['dana@redhat.com', 'dana@example.com'])
+        self.assertNotIn(slack, html_of(mixed))
+        self.assertIn('for any further assistance.', html_of(mixed))
 
     async def settle(self, notifier):
         for _ in range(50):
