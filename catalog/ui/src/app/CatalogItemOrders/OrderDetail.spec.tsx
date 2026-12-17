@@ -4,7 +4,8 @@ import { createMemoryHistory } from 'history';
 import { Route, Routes } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import { render, screen, fireEvent, generateSession } from '@app/utils/test-utils';
-import OrderDetail, { RHDP_SLACK_URL } from './OrderDetail';
+import { RHDP_SLACK_URL } from '@app/utils/useIsInternalUser';
+import OrderDetail from './OrderDetail';
 import { PENDING_APPROVAL_MESSAGE } from './order-utils';
 import type { CatalogItemOrder } from './types';
 

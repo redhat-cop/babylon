@@ -176,6 +176,30 @@ describe('MultiWorkshopCreate', () => {
     });
   });
 
+  test('internal users are offered the Slack forum', async () => {
+    await render(<MultiWorkshopCreate />, {
+      history: createMemoryHistory({ initialEntries: ['/multi-workshop/create'] }),
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('link', { name: 'Slack forum' })).toHaveLength(2);
+    });
+    expect(screen.getByRole('link', { name: 'provide feedback through our form' })).toBeInTheDocument();
+  });
+
+  test('external users are not offered the internal Slack forum', async () => {
+    currentSession = { ...mockSession, email: 'someone@partner.example.com' };
+    await render(<MultiWorkshopCreate />, {
+      history: createMemoryHistory({ initialEntries: ['/multi-workshop/create'] }),
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'through our feedback form' })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'raise a ticket with our team' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Slack forum' })).not.toBeInTheDocument();
+  });
+
   test('renders required form fields', async () => {
     await render(<MultiWorkshopCreate />, {
       history: createMemoryHistory({ initialEntries: ['/multi-workshop/create'] }),

@@ -24,6 +24,7 @@ import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { apiPaths } from '@app/api';
 import useSession from '@app/utils/useSession';
 import useHelpLink from '@app/utils/useHelpLink';
+import useIsInternalUser, { RHDP_SLACK_URL } from '@app/utils/useIsInternalUser';
 import Footer from '@app/components/Footer';
 import LoadingSection from '@app/components/LoadingSection';
 import NotFound from '@app/components/NotFound';
@@ -48,9 +49,6 @@ import OrderStatusLabel from './OrderStatusLabel';
 import OrderTime from './OrderTime';
 import CatalogItemName from './CatalogItemName';
 import ConfirmActionModal from './ConfirmActionModal';
-
-// RHDP support channel in the Red Hat Slack workspace (internal users only).
-export const RHDP_SLACK_URL = 'https://app.slack.com/client/E030G10V24F/C04N203SNUW';
 
 const UrgentRequestHelp: React.FC<{ helpLink: string; showSlack: boolean }> = ({ helpLink, showSlack }) => {
   if (!helpLink && !showSlack) return null;
@@ -149,8 +147,9 @@ const ApprovalDetails: React.FC<{ order: CatalogItemOrder }> = ({ order }) => {
 const OrderDetailContent: React.FC<{ namespace: string; name: string }> = ({ namespace, name }) => {
   const [modal, setModal] = useState<'cancel' | null>(null);
   const [actionError, setActionError] = useState<ActionError | null>(null);
-  const { authUser, email } = useSession().getSession();
+  const { authUser } = useSession().getSession();
   const helpLink = useHelpLink();
+  const isInternalUser = useIsInternalUser();
   const { data: order, error, isLoading, mutate } = useSWR<CatalogItemOrder, OrderApiError>(
     [apiPaths.CATALOG_ITEM_ORDER({ namespace, name }), authUser],
     ([path]: [string, string]) => orderFetcher<CatalogItemOrder>(path),
@@ -265,7 +264,7 @@ const OrderDetailContent: React.FC<{ namespace: string; name: string }> = ({ nam
         >
           <p>{status.description}</p>
           {order.phase === 'PendingApproval' ? (
-            <UrgentRequestHelp helpLink={helpLink} showSlack={(email || '').endsWith('@redhat.com')} />
+            <UrgentRequestHelp helpLink={helpLink} showSlack={isInternalUser} />
           ) : null}
           {links.length > 0 ? (
             <p>
