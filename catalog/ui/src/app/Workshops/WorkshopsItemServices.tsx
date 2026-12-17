@@ -18,7 +18,8 @@ import {
 import TrashIcon from '@patternfly/react-icons/dist/js/icons/trash-icon';
 import ExclamationTriangleIcon from '@patternfly/react-icons/dist/js/icons/exclamation-triangle-icon';
 import type { K8sObjectReference, ResourceClaim, WorkshopProvision, WorkshopUserAssignment } from '@app/types';
-import { displayName, BABYLON_DOMAIN } from '@app/util';
+import { displayName, BABYLON_DOMAIN, DEMO_DOMAIN } from '@app/util';
+import Label from '@app/components/Label';
 import LocalTimestamp from '@app/components/LocalTimestamp';
 import OpenshiftConsoleLink from '@app/components/OpenshiftConsoleLink';
 import SelectableTable from '@app/components/SelectableTable';
@@ -159,6 +160,7 @@ const WorkshopsItemServices: React.FC<{
             const resourceHandle: K8sObjectReference = resourceClaim.status?.resourceHandle;
             const guid = resourceHandle?.name ? resourceHandle.name.replace(/^guid-/, '') : null;
             const resources = (resourceClaim.status?.resources || []).map((r) => r.state);
+            const serviceAlias = resourceClaim.metadata?.annotations?.[`${DEMO_DOMAIN}/service-alias`] || '';
             // Tenants of a tenant-cluster workshop are placed on the workshop clusters, which are listed
             // in the Clusters tab, so only show the cluster for regular instances (consistent with
             // getWorkshopClusterResourceClaims).
@@ -219,6 +221,11 @@ const WorkshopsItemServices: React.FC<{
                 >
                   {displayName(resourceClaim)}
                 </Link>
+                {serviceAlias ? (
+                  <Label key="service-alias" tooltipDescription={<div>Your alias for this service</div>}>
+                    {serviceAlias}
+                  </Label>
+                ) : null}
                 {isAdmin ? <OpenshiftConsoleLink key="console" resource={resourceClaim} /> : null}
               </React.Fragment>,
               // GUID
