@@ -30,6 +30,7 @@ from catalog_namespace import CatalogNamespace
 from configure_kopf_logging import configure_kopf_logging
 from email_sender import EmailSender
 from infinite_relative_backoff import InfiniteRelativeBackoff
+from recipients import all_internal
 from resource_claim import ResourceClaim
 from workshop import Workshop
 
@@ -1091,6 +1092,8 @@ async def send_notification_email(
     )
     template_vars.update(caller_vars)
     template_vars['have_attachments'] = len(attachments) > 0
+    # The footer's Slack link is internal-only.
+    template_vars['show_slack'] = all_internal(to)
     template_vars['service_status'] = ' '.join(elem.capitalize() for elem in template.replace('-', ' ').split())
 
     email_subject = j2env.from_string(subject).render(**template_vars)

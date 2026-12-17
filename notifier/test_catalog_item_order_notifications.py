@@ -20,6 +20,7 @@ from catalog_item_order import (  # noqa: E402
     template_vars,
 )
 from catalog_item_order_notifier import OrderNotifier  # noqa: E402
+from recipients import all_internal  # noqa: E402
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 TEMPLATES = Path(__file__).parent / 'operator' / 'templates'
@@ -249,6 +250,17 @@ class TestTemplates(unittest.TestCase):
         self.assertIn('href="https://connect.redhat.com/en/support"', html)
 
 
+class TestInternalRecipients(unittest.TestCase):
+    def test_all_internal(self):
+        self.assertTrue(all_internal(['alice@redhat.com']))
+        self.assertTrue(all_internal(['Alice <Alice@RedHat.com>', 'bob@redhat.com']))
+        self.assertFalse(all_internal(['alice@redhat.com', 'partner@example.com']))
+        self.assertFalse(all_internal(['alice@redhat.com.example.com']))
+        self.assertFalse(all_internal(['@redhat.com']))
+        self.assertFalse(all_internal([]))
+        self.assertFalse(all_internal(None))
+
+
 class TestDelivery(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.redis = FakeRedis()
@@ -282,6 +294,21 @@ class TestDelivery(unittest.IsolatedAsyncioTestCase):
         )
         options.update(kwargs)
         return OrderNotifier(**options)
+
+    def test_slack_link_only_for_internal_recipients(self):
+        order = pending_order()
+        notification = notifications_for(order, now=NOW)[0]
+        catalog_item = {'spec': {'displayName': 'Workshop'}}
+        slack = 'redhat.enterprise.slack.com/archives/C04N203SNUW'
+
+        def html_of(msg):
+            return next(part.get_payload(decode=True).decode() for part in msg.get_payload() if part.get_content_subtype() == 'html')
+
+        internal = self.notifier().build_message(notification, order, catalog_item, ['dana@redhat.com'])
+        self.assertIn(slack, html_of(internal))
+        mixed = self.notifier().build_message(notification, order, catalog_item, ['dana@redhat.com', 'dana@example.com'])
+        self.assertNotIn(slack, html_of(mixed))
+        self.assertIn('for any further assistance.', html_of(mixed))
 
     async def settle(self, notifier):
         for _ in range(50):
