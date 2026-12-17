@@ -228,32 +228,14 @@ class AgnosticVRepo(CachedKopfObject):
 
         return True
 
-    def handle_github_api_rate_limit(self, logger, response=None):
-        """Handle GitHub API rate limiting with exponential backoff.
-
-        When the response is available, honor GitHub's Retry-After (secondary rate
-        limit) or X-RateLimit-Reset (primary rate limit) instead of guessing.
-        """
+    def handle_github_api_rate_limit(self, logger):
+        """Handle GitHub API rate limiting with exponential backoff"""
         now = datetime.now(timezone.utc).timestamp()
-        self.github_api_rate_limit_skip_logged = False
-
-        backoff_until = now + self.github_api_backoff_delay
-        if response is not None:
-            retry_after = response.headers.get('Retry-After')
-            remaining = response.headers.get('X-RateLimit-Remaining')
-            reset = response.headers.get('X-RateLimit-Reset')
-            try:
-                if retry_after:
-                    backoff_until = max(backoff_until, now + int(retry_after))
-                elif remaining == '0' and reset:
-                    backoff_until = max(backoff_until, int(reset) + 1)
-            except ValueError:
-                pass
 
         # Set rate limited until timestamp
-        self.github_api_rate_limited_until = backoff_until
+        self.github_api_rate_limited_until = now + self.github_api_backoff_delay
 
-        logger.warning(f"GitHub API rate limited. Backing off for {int(backoff_until - now)} seconds (until {datetime.fromtimestamp(self.github_api_rate_limited_until, timezone.utc)})")
+        logger.warning(f"GitHub API rate limited. Backing off for {self.github_api_backoff_delay} seconds (until {datetime.fromtimestamp(self.github_api_rate_limited_until, timezone.utc)})")
 
         # Exponential backoff (double the delay, up to max)
         self.github_api_backoff_delay = min(self.github_api_backoff_delay * 2, self.github_api_max_backoff)
@@ -462,7 +444,7 @@ class AgnosticVRepo(CachedKopfObject):
                 ) as response:
                     if response.status == 403:
                         # Rate limited - handle backoff
-                        self.handle_github_api_rate_limit(logger, response)
+                        self.handle_github_api_rate_limit(logger)
                         return True  # Fall back to git fetch
                     if response.status != 200:
                         logger.debug(f"GitHub API check failed with {response.status}, falling back to git fetch")
@@ -871,7 +853,7 @@ class AgnosticVRepo(CachedKopfObject):
                     if response.status == 403:
                         # Rate limited - handle backoff
                         error_text = await response.text()
-                        self.handle_github_api_rate_limit(logger, response)
+                        self.handle_github_api_rate_limit(logger)
                         logger.warning(f"GitHub API rate limited (403): {error_text}. Continuing without PR processing for this cycle.")
                         pull_requests = []  # Continue with empty list on API error
                     elif response.status != 200:
@@ -1061,74 +1043,14 @@ class AgnosticVRepo(CachedKopfObject):
             )
         return b64decode(secret_data).decode('utf-8')
 
-    def set_pr_state(self, pull_request_number, state):
-        """Record a known PR state (e.g. from a webhook) so cleanup loops don't re-query GitHub."""
-        try:
-            pull_request_number = int(pull_request_number)
-        except (TypeError, ValueError):
-            return
-        if state == 'open':
-            ttl = self.pr_state_open_ttl
-        elif state in ('closed_merged', 'closed_unmerged'):
-            ttl = self.pr_state_closed_ttl
-        else:
-            self.pr_state_cache.pop(pull_request_number, None)
-            return
-        now = datetime.now(timezone.utc).timestamp()
-        if len(self.pr_state_cache) > 2000:
-            self.pr_state_cache = {
-                pr: entry for pr, entry in self.pr_state_cache.items() if entry[1] > now
-            }
-        self.pr_state_cache[pull_request_number] = (state, now + ttl)
-
     async def get_pr_state(self, pull_request_number, logger):
-        """Get PR state - returns 'open', 'closed_merged', 'closed_unmerged', or 'unknown'
-
-        Results are cached per PR number and concurrent lookups for the same PR share
-        one GitHub API request. 'unknown' is never cached.
-        """
+        """Get PR state using GitHub API - returns 'open', 'closed_merged', 'closed_unmerged', or 'unknown'"""
         if not self.github_token_secret_name or not pull_request_number:
             return 'unknown'
 
-        try:
-            pull_request_number = int(pull_request_number)
-        except (TypeError, ValueError):
-            return 'unknown'
-
-        now = datetime.now(timezone.utc).timestamp()
-        cached = self.pr_state_cache.get(pull_request_number)
-        if cached:
-            state, expires_at = cached
-            if now < expires_at:
-                return state
-            del self.pr_state_cache[pull_request_number]
-
-        inflight = self.pr_state_inflight.get(pull_request_number)
-        if inflight:
-            return await asyncio.shield(inflight)
-
-        future = asyncio.get_running_loop().create_future()
-        self.pr_state_inflight[pull_request_number] = future
-        state = 'unknown'
-        try:
-            state = await self._fetch_pr_state(pull_request_number, logger)
-            self.set_pr_state(pull_request_number, state)
-        finally:
-            del self.pr_state_inflight[pull_request_number]
-            future.set_result(state)
-        return state
-
-    async def _fetch_pr_state(self, pull_request_number, logger):
-        """Query GitHub for PR state. Use get_pr_state() instead, which caches."""
         # Check if we're in rate limiting backoff period
         if self.is_github_api_rate_limited():
-            if not self.github_api_rate_limit_skip_logged:
-                logger.warning(
-                    "GitHub API rate limited until %s, skipping PR status checks (first: PR %s)",
-                    datetime.fromtimestamp(self.github_api_rate_limited_until, timezone.utc),
-                    pull_request_number,
-                )
-                self.github_api_rate_limit_skip_logged = True
+            logger.warning(f"GitHub API rate limited, skipping PR {pull_request_number} status check")
             return 'unknown'  # Don't make decisions during rate limiting
 
         try:
@@ -1163,7 +1085,7 @@ class AgnosticVRepo(CachedKopfObject):
                         return 'unknown'
                     if response.status == 403:
                         # Rate limited
-                        self.handle_github_api_rate_limit(logger, response)
+                        self.handle_github_api_rate_limit(logger)
                         return 'unknown'
                     if response.status == 404:
                         # PR doesn't exist, consider it closed without merge for cleanup
