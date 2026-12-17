@@ -4,7 +4,7 @@ import { createMemoryHistory } from 'history';
 import { Route, Routes } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import { render, screen, fireEvent, generateSession } from '@app/utils/test-utils';
-import OrderDetail from './OrderDetail';
+import OrderDetail, { RHDP_SLACK_URL } from './OrderDetail';
 import { PENDING_APPROVAL_MESSAGE } from './order-utils';
 import type { CatalogItemOrder } from './types';
 
@@ -15,6 +15,9 @@ let sessionOverrides: Parameters<typeof generateSession>[0] = {};
 jest.mock('@app/utils/useSession', () =>
   jest.fn(() => ({ getSession: () => generateSession({ ...sessionOverrides }) })),
 );
+
+const HELP_LINK = 'https://support.example.com/portal';
+jest.mock('@app/utils/useHelpLink', () => jest.fn(() => 'https://support.example.com/portal'));
 
 const ORDER_PATH = '/api/catalog-item-orders/user-test-redhat-com/order-1';
 
@@ -100,6 +103,26 @@ describe('OrderDetail', () => {
     expect(screen.getByText('num_users')).toBeInTheDocument();
     expect(screen.queryByText(/hunter2/)).not.toBeInTheDocument();
     expect(screen.queryByText('admin_password')).not.toBeInTheDocument();
+  });
+
+  test('a pending order tells internal users how to get urgent help', async () => {
+    await renderOrder();
+    expect(await screen.findByRole('link', { name: 'open a support ticket' })).toHaveAttribute('href', HELP_LINK);
+    expect(screen.getByRole('link', { name: 'contact us on Slack' })).toHaveAttribute('href', RHDP_SLACK_URL);
+  });
+
+  test('external users are not offered the internal Slack channel', async () => {
+    sessionOverrides = { email: 'someone@partner.example.com' };
+    await renderOrder();
+    expect(await screen.findByRole('link', { name: 'open a support ticket' })).toHaveAttribute('href', HELP_LINK);
+    expect(screen.queryByRole('link', { name: 'contact us on Slack' })).not.toBeInTheDocument();
+  });
+
+  test('the urgent help message is only shown while approval is pending', async () => {
+    orderResponses = [makeOrder({ phase: 'Denied', cancel: { allowed: false } })];
+    await renderOrder();
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(/If your request is urgent/)).not.toBeInTheDocument();
   });
 
   test('a failed manager lookup is shown as a warning', async () => {
