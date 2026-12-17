@@ -30,6 +30,7 @@ j2env = jinja2.Environment(
     trim_blocks=True,
     autoescape=jinja2.select_autoescape(['html', 'htm', 'xml'], default_for_string=True),
 )
+j2env.globals['help_link'] = 'https://redhat.atlassian.net/servicedesk/customer/portal/69'
 
 
 def ts(delta=timedelta()):
@@ -228,6 +229,24 @@ class TestTemplates(unittest.TestCase):
                 html = j2env.get_template(f"{template}.mjml.j2").render(**base_vars)
                 self.assertIn('Open in portal', html)
                 self.assertIn('https://catalog.example.com/services/ns/svc', html)
+
+    def test_footer_uses_configured_help_link(self):
+        _, _, html = self.render(pending_order())
+        self.assertIn('href="https://redhat.atlassian.net/servicedesk/customer/portal/69"', html)
+        self.assertNotIn('red.ht/open-support', html)
+
+        partner_env = jinja2.Environment(
+            loader=jinja2.FileSystemLoader([str(TEMPLATES)]),
+            trim_blocks=True,
+            autoescape=jinja2.select_autoescape(['html', 'htm', 'xml'], default_for_string=True),
+        )
+        partner_env.globals['help_link'] = 'https://connect.redhat.com/en/support'
+        html = partner_env.get_template('provision-failed.mjml.j2').render(
+            service_display_name='svc', service_url='https://catalog.example.com/services/ns/svc',
+            catalog_namespace={'display_name': 'Cat'}, catalog_item=Mock(display_name='x'),
+            survey_link=None, have_attachments=False,
+        )
+        self.assertIn('href="https://connect.redhat.com/en/support"', html)
 
 
 class TestDelivery(unittest.IsolatedAsyncioTestCase):

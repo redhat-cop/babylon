@@ -70,6 +70,10 @@ spec:
         - name: ONLY_SEND_TO
           value: {{ . | quote }}
         {{- end }}
+        {{- with $notifier.helpLink }}
+        - name: HELP_LINK
+          value: {{ . | quote }}
+        {{- end }}
         image: {{ $notifier.image.repository }}:{{ $notifier.image.tag }}
         imagePullPolicy: {{ $notifier.image.pullPolicy }}
         securityContext:

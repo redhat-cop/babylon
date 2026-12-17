@@ -57,6 +57,9 @@ order_notifier = None
 # Only send messages to contact listed in ONLY_SEND_TO
 only_send_to = os.environ.get('ONLY_SEND_TO', None)
 
+# Help Center link shown in the email footer. Partner deployments override it.
+help_link = os.environ.get('HELP_LINK') or 'https://redhat.atlassian.net/servicedesk/customer/portal/69'
+
 if not smtp_sender:
     raise Exception('Environment variable SMTP_SENDER must be set')
 if not smtp_from:
@@ -113,6 +116,7 @@ def to_yaml(input):
     )
 j2env.filters['to_yaml'] = to_yaml
 j2env.filters['to_nice_yaml'] = to_yaml
+j2env.globals['help_link'] = help_link
 
 # Force block quotes for multiline strings:
 def str_presenter(dumper, data):
