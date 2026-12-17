@@ -94,7 +94,7 @@ class AgnosticVRepo(CachedKopfObject):
         # instead of calling the GitHub API once per component.
         self.pr_state_cache = {}  # PR number -> (state, expires_at timestamp)
         self.pr_state_inflight = {}  # PR number -> asyncio.Future for concurrent lookups
-        self.pr_state_open_ttl = 300  # Seconds to trust an 'open' state
+        self.pr_state_open_ttl = 120  # Seconds to trust an 'open' state
         self.pr_state_closed_ttl = 86400  # Closed/merged is terminal for cleanup purposes
 
         # State tracking
