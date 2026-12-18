@@ -27,7 +27,7 @@
     "@babel/core": "^8.1.7",
     "@babel/preset-env": "^8.1.4",
     "@babel/preset-react": "^8.1.5",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/preset-typescript": "^8.1.5",
     "@csstools/postcss-global-data": "^4.0.0",
     "@eslint-react/eslint-plugin": "^5.30.9",
     "@eslint/eslintrc": "^3.3.7",
