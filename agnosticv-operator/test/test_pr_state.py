@@ -128,12 +128,13 @@ class PRStateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.repo.get_pr_state(42, self.logger), 'open')
         self.request.assert_called_once()
 
-    async def poll_cleanup(self, read_main=None):
+    async def poll_cleanup(self, read_main=None, first_delete=None):
         annotation = f'{OperatorRuntime.agnosticv_api_group}/used-by-prs'
         components = [
             SimpleNamespace(name=name, annotations={annotation: '42'}, delete=AsyncMock())
             for name in ('preview-one', 'preview-two')
         ]
+        components[0].delete.side_effect = first_delete
 
         async def list_components(**kwargs):
             for component in components:
@@ -175,7 +176,7 @@ class PRStateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.repo.get_pr_state(42, self.logger), 'closed_unmerged')
         self.assertEqual(self.request.call_count, 2)
 
-    async def test_cleanup_verifies_unmerged_closure_once_per_pr_per_pass(self):
+    async def test_cleanup_rechecks_closure_after_each_component(self):
         self.response.json.return_value = {'state': 'closed', 'merged': False}
         self.assertEqual(await self.repo.get_pr_state(42, self.logger), 'closed_unmerged')
         for _ in range(2):
@@ -183,7 +184,19 @@ class PRStateTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(deleted, [component.name for component in components])
             for component in components:
                 component.delete.assert_awaited_once()
-        self.assertEqual(self.request.call_count, 3)
+        self.assertEqual(self.request.call_count, 5)
+
+    async def test_cleanup_stops_when_pr_reopens_mid_pass_without_webhook(self):
+        self.response.json.return_value = {'state': 'closed', 'merged': False}
+
+        async def reopen():
+            self.response.json.return_value = {'state': 'open', 'merged': False}
+
+        deleted, components = await self.poll_cleanup(first_delete=reopen)
+
+        self.assertEqual(deleted, ['preview-one'])
+        components[1].delete.assert_not_awaited()
+        self.assertEqual(self.request.call_count, 2)
 
     async def test_cleanup_preserves_component_reopened_during_main_branch_check(self):
         self.response.json.return_value = {'state': 'closed', 'merged': False}

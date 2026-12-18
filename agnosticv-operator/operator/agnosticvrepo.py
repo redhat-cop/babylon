@@ -1322,10 +1322,9 @@ class AgnosticVRepo(CachedKopfObject):
             return []
 
         deleted_components = []
-        verified_unmerged = {}
 
-        def unmerged_closure_changed(pr_numbers):
-            return any(self.pr_state_cache.get(pr) is not verified_unmerged[pr] for pr in pr_numbers)
+        def unmerged_closure_changed(verified):
+            return any(self.pr_state_cache.get(pr) is not entry for pr, entry in verified.items())
 
         async for agnosticv_component in OperatorRuntime.babylon.list_agnosticv_components(
             label_selector = f"{OperatorRuntime.agnosticv_repo_label}={self.name}",
@@ -1340,17 +1339,14 @@ class AgnosticVRepo(CachedKopfObject):
                 still_open_prs = []  # Open PRs (keep in annotation)
                 closed_without_merge_prs = []  # Closed without merge PRs (remove component)
                 merged_prs = []  # Merged PRs (remove from annotation but keep component)
+                verified_unmerged = {}
 
                 for pr_str in pr_numbers:
                     try:
                         pr_number = int(pr_str.strip())
-                        # A PR can reopen without its webhook reaching us. Verify an
-                        # unmerged closure once per pass before using it for cleanup.
+                        # A PR can reopen during a cleanup pass without a webhook.
                         pr_state = await self.get_pr_state(
-                            pr_number, logger,
-                            refresh_closed_unmerged=(
-                                self.pr_state_cache.get(pr_number) is not verified_unmerged.get(pr_number)
-                            ),
+                            pr_number, logger, refresh_closed_unmerged=True,
                         )
 
                         if pr_state == 'open':
@@ -1385,7 +1381,7 @@ class AgnosticVRepo(CachedKopfObject):
                     # Use locks for closed PRs to prevent race conditions with webhook cleanup
                     # Only lock the first PR to keep it simple (they all affect the same component)
                     async with self.get_pr_lock(closed_without_merge_prs[0]):
-                        if unmerged_closure_changed(closed_without_merge_prs):
+                        if unmerged_closure_changed(verified_unmerged):
                             continue
                         if still_open_prs:
                             # Some PRs are still open, just remove the closed ones from the list
@@ -1451,7 +1447,7 @@ class AgnosticVRepo(CachedKopfObject):
                                         self._AgnosticVRepo__git_repo_checkout(logger=logger, ref=original_ref)
 
                                 # A reopen webhook can arrive while we wait for the git check.
-                                if unmerged_closure_changed(closed_without_merge_prs):
+                                if unmerged_closure_changed(verified_unmerged):
                                     continue
                                 if agnosticv_component.name in main_branch_component_names:
                                     # Component exists in main branch - it was MODIFIED by PR, just remove annotation
@@ -1503,7 +1499,7 @@ class AgnosticVRepo(CachedKopfObject):
                                             logger.error("Failed to delete component %s: %s", agnosticv_component, exception)
                                             raise
                             except Exception as exception:
-                                if unmerged_closure_changed(closed_without_merge_prs):
+                                if unmerged_closure_changed(verified_unmerged):
                                     logger.debug("Skipping cleanup of %s after PR state changed: %s", agnosticv_component, exception)
                                     continue
                                 logger.warning(
