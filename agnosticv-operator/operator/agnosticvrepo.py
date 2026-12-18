@@ -95,7 +95,7 @@ class AgnosticVRepo(CachedKopfObject):
         self.pr_state_cache = {}  # PR number -> (state, expires_at timestamp)
         self.pr_state_inflight = {}  # PR number -> asyncio.Future for concurrent lookups
         self.pr_state_open_ttl = 120  # Seconds to trust an 'open' state
-        self.pr_state_closed_ttl = 86400  # Closed/merged is terminal for cleanup purposes
+        self.pr_state_closed_ttl = 86400  # Verify unmerged closures again before polling cleanup
 
         # State tracking
         self._has_closed_prs_this_cycle = False
@@ -228,14 +228,26 @@ class AgnosticVRepo(CachedKopfObject):
 
         return True
 
-    def handle_github_api_rate_limit(self, logger):
-        """Handle GitHub API rate limiting with exponential backoff"""
+    def handle_github_api_rate_limit(self, logger, response):
+        """Back off using GitHub's headers and the local exponential delay."""
         now = datetime.now(timezone.utc).timestamp()
+        backoff_until = max(self.github_api_rate_limited_until or 0, now + self.github_api_backoff_delay)
+        retry_after = response.headers.get('Retry-After')
+        reset = response.headers.get('X-RateLimit-Reset')
+        if retry_after:
+            try:
+                backoff_until = max(backoff_until, now + int(retry_after))
+            except ValueError:
+                logger.debug("Ignoring invalid GitHub Retry-After header")
+        if response.headers.get('X-RateLimit-Remaining') == '0' and reset:
+            try:
+                backoff_until = max(backoff_until, int(reset) + 1)
+            except ValueError:
+                logger.debug("Ignoring invalid GitHub X-RateLimit-Reset header")
 
-        # Set rate limited until timestamp
-        self.github_api_rate_limited_until = now + self.github_api_backoff_delay
-
-        logger.warning(f"GitHub API rate limited. Backing off for {self.github_api_backoff_delay} seconds (until {datetime.fromtimestamp(self.github_api_rate_limited_until, timezone.utc)})")
+        self.github_api_rate_limited_until = backoff_until
+        self.github_api_rate_limit_skip_logged = False
+        logger.warning("GitHub API rate limited. Backing off for %.0f seconds", backoff_until - now)
 
         # Exponential backoff (double the delay, up to max)
         self.github_api_backoff_delay = min(self.github_api_backoff_delay * 2, self.github_api_max_backoff)
@@ -442,9 +454,8 @@ class AgnosticVRepo(CachedKopfObject):
                     },
                     timeout=aiohttp.ClientTimeout(total=5)  # Quick timeout
                 ) as response:
-                    if response.status == 403:
-                        # Rate limited - handle backoff
-                        self.handle_github_api_rate_limit(logger)
+                    if response.status in (403, 429):
+                        self.handle_github_api_rate_limit(logger, response)
                         return True  # Fall back to git fetch
                     if response.status != 200:
                         logger.debug(f"GitHub API check failed with {response.status}, falling back to git fetch")
@@ -850,11 +861,8 @@ class AgnosticVRepo(CachedKopfObject):
                         "X-GitHub-Api-Version": "2022-11-28",
                     }
                 ) as response:
-                    if response.status == 403:
-                        # Rate limited - handle backoff
-                        error_text = await response.text()
-                        self.handle_github_api_rate_limit(logger)
-                        logger.warning(f"GitHub API rate limited (403): {error_text}. Continuing without PR processing for this cycle.")
+                    if response.status in (403, 429):
+                        self.handle_github_api_rate_limit(logger, response)
                         pull_requests = []  # Continue with empty list on API error
                     elif response.status != 200:
                         error_text = await response.text()
@@ -1043,14 +1051,74 @@ class AgnosticVRepo(CachedKopfObject):
             )
         return b64decode(secret_data).decode('utf-8')
 
-    async def get_pr_state(self, pull_request_number, logger):
-        """Get PR state using GitHub API - returns 'open', 'closed_merged', 'closed_unmerged', or 'unknown'"""
+    def set_pr_state(self, pull_request_number, state):
+        """Record a known PR state from GitHub or a webhook."""
+        if state == 'open':
+            ttl = self.pr_state_open_ttl
+        elif state in ('closed_merged', 'closed_unmerged'):
+            ttl = self.pr_state_closed_ttl
+        else:
+            # A failed refresh is not a new observation.
+            return
+
+        now = datetime.now(timezone.utc).timestamp()
+        if len(self.pr_state_cache) > 2000:
+            self.pr_state_cache = {
+                pr: entry for pr, entry in self.pr_state_cache.items() if entry[1] > now
+            }
+        self.pr_state_cache[pull_request_number] = (state, now + ttl)
+
+    async def get_pr_state(self, pull_request_number, logger, *, refresh_closed_unmerged=False):
+        """Cache known PR states by number and share concurrent GitHub lookups."""
         if not self.github_token_secret_name or not pull_request_number:
             return 'unknown'
 
+        try:
+            pull_request_number = int(pull_request_number)
+        except (TypeError, ValueError):
+            return 'unknown'
+
+        cached = self.pr_state_cache.get(pull_request_number)
+        if cached is not None:
+            state, expires_at = cached
+            if datetime.now(timezone.utc).timestamp() >= expires_at:
+                del self.pr_state_cache[pull_request_number]
+                cached = None
+            elif state != 'closed_unmerged' or not refresh_closed_unmerged:
+                return state
+
+        inflight = self.pr_state_inflight.get(pull_request_number)
+        if inflight is not None:
+            state = await asyncio.shield(inflight)
+            latest = self.pr_state_cache.get(pull_request_number)
+            return latest[0] if latest is not None and latest is not cached else state
+
+        future = asyncio.get_running_loop().create_future()
+        self.pr_state_inflight[pull_request_number] = future
+        state = 'unknown'
+        try:
+            state = await self._fetch_pr_state(pull_request_number, logger)
+            latest = self.pr_state_cache.get(pull_request_number)
+            if latest is not None and latest is not cached:
+                # A webhook updated this PR while GitHub's response was in flight.
+                state = latest[0]
+            else:
+                self.set_pr_state(pull_request_number, state)
+        finally:
+            del self.pr_state_inflight[pull_request_number]
+            future.set_result(state)
+        return state
+
+    async def _fetch_pr_state(self, pull_request_number, logger):
+        """Query GitHub for PR state. Use get_pr_state() for cached lookups."""
         # Check if we're in rate limiting backoff period
         if self.is_github_api_rate_limited():
-            logger.warning(f"GitHub API rate limited, skipping PR {pull_request_number} status check")
+            if not self.github_api_rate_limit_skip_logged:
+                logger.warning(
+                    "GitHub API rate limited, skipping PR status checks (first: PR %s)",
+                    pull_request_number,
+                )
+                self.github_api_rate_limit_skip_logged = True
             return 'unknown'  # Don't make decisions during rate limiting
 
         try:
@@ -1083,9 +1151,8 @@ class AgnosticVRepo(CachedKopfObject):
                             return 'closed_unmerged'
                         logger.warning(f"PR #{pull_request_number} has unexpected state combination: state={state}, merged={merged}")
                         return 'unknown'
-                    if response.status == 403:
-                        # Rate limited
-                        self.handle_github_api_rate_limit(logger)
+                    if response.status in (403, 429):
+                        self.handle_github_api_rate_limit(logger, response)
                         return 'unknown'
                     if response.status == 404:
                         # PR doesn't exist, consider it closed without merge for cleanup
@@ -1255,6 +1322,10 @@ class AgnosticVRepo(CachedKopfObject):
             return []
 
         deleted_components = []
+        verified_unmerged = {}
+
+        def unmerged_closure_changed(pr_numbers):
+            return any(self.pr_state_cache.get(pr) is not verified_unmerged[pr] for pr in pr_numbers)
 
         async for agnosticv_component in OperatorRuntime.babylon.list_agnosticv_components(
             label_selector = f"{OperatorRuntime.agnosticv_repo_label}={self.name}",
@@ -1273,14 +1344,26 @@ class AgnosticVRepo(CachedKopfObject):
                 for pr_str in pr_numbers:
                     try:
                         pr_number = int(pr_str.strip())
-                        pr_state = await self.get_pr_state(pr_number, logger)
+                        # A PR can reopen without its webhook reaching us. Verify an
+                        # unmerged closure once per pass before using it for cleanup.
+                        pr_state = await self.get_pr_state(
+                            pr_number, logger,
+                            refresh_closed_unmerged=(
+                                self.pr_state_cache.get(pr_number) is not verified_unmerged.get(pr_number)
+                            ),
+                        )
 
                         if pr_state == 'open':
                             still_open_prs.append(pr_str.strip())
                         elif pr_state == 'closed_merged':
                             merged_prs.append(pr_number)
                         elif pr_state == 'closed_unmerged':
-                            closed_without_merge_prs.append(pr_number)
+                            entry = self.pr_state_cache.get(pr_number)
+                            if entry is not None and entry[0] == 'closed_unmerged':
+                                closed_without_merge_prs.append(pr_number)
+                                verified_unmerged[pr_number] = entry
+                            else:
+                                still_open_prs.append(pr_str.strip())
                         else:  # 'unknown' state
                             # Keep unknown PRs in the list to avoid data loss during API issues
                             still_open_prs.append(pr_str.strip())
@@ -1302,6 +1385,8 @@ class AgnosticVRepo(CachedKopfObject):
                     # Use locks for closed PRs to prevent race conditions with webhook cleanup
                     # Only lock the first PR to keep it simple (they all affect the same component)
                     async with self.get_pr_lock(closed_without_merge_prs[0]):
+                        if unmerged_closure_changed(closed_without_merge_prs):
+                            continue
                         if still_open_prs:
                             # Some PRs are still open, just remove the closed ones from the list
                             new_pr_list = ','.join(sorted(still_open_prs))
@@ -1365,6 +1450,9 @@ class AgnosticVRepo(CachedKopfObject):
                                         logger.debug(f"Restoring checkout to {original_ref}")
                                         self._AgnosticVRepo__git_repo_checkout(logger=logger, ref=original_ref)
 
+                                # A reopen webhook can arrive while we wait for the git check.
+                                if unmerged_closure_changed(closed_without_merge_prs):
+                                    continue
                                 if agnosticv_component.name in main_branch_component_names:
                                     # Component exists in main branch - it was MODIFIED by PR, just remove annotation
                                     logger.info(
@@ -1415,6 +1503,9 @@ class AgnosticVRepo(CachedKopfObject):
                                             logger.error("Failed to delete component %s: %s", agnosticv_component, exception)
                                             raise
                             except Exception as exception:
+                                if unmerged_closure_changed(closed_without_merge_prs):
+                                    logger.debug("Skipping cleanup of %s after PR state changed: %s", agnosticv_component, exception)
+                                    continue
                                 logger.warning(
                                     "Failed to check main branch for %s: %s, being conservative and only removing PR annotation",
                                     agnosticv_component, exception,

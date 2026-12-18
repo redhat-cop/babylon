@@ -5,6 +5,16 @@ An OpenShift cluster with cluster-admin is required for `odo` development.
 https://developers.redhat.com/products/codeready-containers/overview[CodeReady Containers] is recommended for local development.
 An Ansible test suite is available for functional testing.
 
+## Local unit tests
+
+From `agnosticv-operator/`, install `requirements.txt` in a virtual environment and run:
+
+-----------------------------------
+python -m unittest discover -s test -p 'test_*.py'
+-----------------------------------
+
+The unit tests stub GitHub and Kubernetes calls and do not need a cluster.
+
 ## Development with `odo`
 
 Use of `odo` is recommended for fast iterative development.
