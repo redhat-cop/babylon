@@ -1,16 +1,32 @@
-FROM quay.io/rhpds/python-kopf-s2i:v1.44
+FROM quay.io/rhpds/python-kopf-s2i:v1.44 AS builder
 
+# Switch to the root user to be able to copy files wherever and change their
+# ownership to the non-root user.
 USER root
 
-COPY . /tmp/src
+# Copy the workshop manager's code.
+COPY 'workshop-manager/'            '/tmp/src'
+COPY 'client/python/babylon_async'  '/tmp/src/vendor/babylon_async'
 
-RUN rm -rf /tmp/src/.git* && \
-    chown -R 1001 /tmp/src && \
-    chgrp -R 0 /tmp/src && \
-    chmod -R g+w /tmp/src
+# Set the permissions to the non-root user so that we can then remove the
+# source code.
+RUN chown --recursive 1001  '/tmp/src' && \
+    chgrp --recursive 0     '/tmp/src' && \
+    chmod --recursive g+w   '/tmp/src'
 
+# Build the operator as the non-root user, install the Python client and \
+# remove the source code.
 USER 1001
 
-RUN /usr/libexec/s2i/assemble
+RUN /usr/libexec/s2i/assemble && \
+    pip install --no-cache-dir  '/opt/app-root/src/vendor/babylon_async' && \
+    rm --recursive --force      '/tmp/src'
+
+# Copy just the application into a fresh container.
+FROM quay.io/rhpds/python-kopf-s2i:v1.44
+COPY --from=builder '/opt/app-root' '/opt/app-root'
+
+# Make sure we are running it with the non-root user.
+USER 1001
 
 CMD ["/usr/libexec/s2i/run"]
