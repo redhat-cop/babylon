@@ -112,7 +112,7 @@
     "react": "^19.3.0",
     "react-big-calendar": "^1.20.0",
     "react-dom": "^19.3.0",
-    "react-error-boundary": "^6.1.6",
+    "react-error-boundary": "^6.1.7",
     "react-redux": "^9.3.1",
     "react-router-dom": "^7.18.7",
     "react-window": "^2.5.6",
