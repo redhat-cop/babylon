@@ -417,7 +417,16 @@ class WebhookServer:
                 )
                 continue
 
+            # find_matching_repos() returns fresh objects; record PR state on the
+            # cached instance that the polling/cleanup loop uses.
+            cached_repo = type(agnosticv_repo).cache.get(agnosticv_repo.name, agnosticv_repo)
+
             try:
+                if action in ('opened', 'reopened', 'synchronize'):
+                    # Overwrite any cached closed state, e.g. a PR reopened within the
+                    # closed-state TTL, so cleanup does not remove its components.
+                    cached_repo.set_pr_state(pr_number, 'open')
+
                 if action == 'opened':
                     # PR opened - add to tracking (preloadPullRequests already verified)
                     await self.trigger_pr_processing(agnosticv_repo, pr_number, head_ref, head_sha, 'opened')
@@ -431,6 +440,7 @@ class WebhookServer:
                     merged = pull_request.get('merged', False)
                     safe_merged = self._sanitize_for_log(merged)
                     self.logger.info(f"PR #{pr_number} closed: merged={safe_merged}, state={safe_pr_state}")
+                    cached_repo.set_pr_state(pr_number, 'closed_merged' if merged is True else 'closed_unmerged')
                     await self.trigger_pr_cleanup(agnosticv_repo, pr_number, head_ref, merged)
                     results.append({
                         "repo": agnosticv_repo.name,
