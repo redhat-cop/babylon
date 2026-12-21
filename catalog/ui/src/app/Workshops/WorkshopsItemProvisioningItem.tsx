@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as yaml from 'js-yaml';
 import {
@@ -8,6 +8,7 @@ import {
   DescriptionListTerm,
   DescriptionListGroup,
   DescriptionListDescription,
+  Button,
   Tooltip,
 } from '@patternfly/react-core';
 import OutlinedQuestionCircleIcon from '@patternfly/react-icons/dist/js/icons/outlined-question-circle-icon';
@@ -21,6 +22,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import useInterfaceConfig from '@app/utils/useInterfaceConfig';
 import { workshopInstanceLimit } from './workshop-instance-limits';
 import { isWorkshopLocked } from './workshops-utils';
+import WorkshopCountEditModal from './WorkshopCountEditModal';
 
 const WorkshopsItemProvisioningItem: React.FC<{
   workshop: Workshop;
@@ -30,6 +32,7 @@ const WorkshopsItemProvisioningItem: React.FC<{
   const { isAdmin } = useSession().getSession();
   const { sfdc_enabled } = useInterfaceConfig();
   const { mutate } = useSWRConfig();
+  const [isCountModalOpen, setIsCountModalOpen] = useState(false);
   const { data: catalogItem } = useSWR<CatalogItem>(
     workshopProvision.spec.catalogItem
       ? apiPaths.CATALOG_ITEM({
@@ -47,7 +50,7 @@ const WorkshopsItemProvisioningItem: React.FC<{
     : workshopInstanceLimit(catalogItem);
   // Ops can approve counts above the self-service limit. Do not clamp those
   // counts when the owner reduces them or edits an unrelated field.
-  const maxCount = Math.max(instanceLimit, workshopProvision.spec.count);
+  const maxCount = isAdmin ? 999 : Math.max(instanceLimit, workshopProvision.spec.count);
   const workshopCountLabel = isClusterTenantWorkshop ? 'Workshop Tenant Count' : 'Workshop Instance Count';
 
   async function patchWorkshopProvisionSpec(patch: {
@@ -110,16 +113,25 @@ const WorkshopsItemProvisioningItem: React.FC<{
         <DescriptionListGroup>
           <DescriptionListTerm>{workshopCountLabel}</DescriptionListTerm>
           <DescriptionListDescription>
-            <PatientNumberInput
+            <span style={{ paddingRight: 'var(--pf-t--global--spacer--sm)' }}>{workshopProvision.spec.count}</span>
+            <Button
+              variant="link"
+              isInline
+              isDisabled={isCountLocked || !catalogItem}
+              aria-label={`Edit ${workshopCountLabel}`}
+              onClick={() => setIsCountModalOpen(true)}
+              style={{ marginRight: 'var(--pf-t--global--spacer--md)' }}
+            >
+              Edit
+            </Button>
+            <WorkshopCountEditModal
+              isOpen={isCountModalOpen}
+              label={workshopCountLabel}
+              value={workshopProvision.spec.count}
               min={0}
               max={maxCount}
-              adminModifier={true}
-              rejectOutOfRange
-              isDisabled={isCountLocked || !catalogItem}
-              inputAriaLabel={workshopCountLabel}
-              onChange={(value: number) => patchWorkshopProvisionSpec({ count: value })}
-              value={workshopProvision.spec.count}
-              style={{ paddingRight: "var(--pf-t--global--spacer--md)" }}
+              onConfirm={(value: number) => patchWorkshopProvisionSpec({ count: value })}
+              onClose={() => setIsCountModalOpen(false)}
             />
             {isCountLocked ? <p>Instance count is locked by operations. Contact operations to change it.</p> : null}
             <Tooltip
