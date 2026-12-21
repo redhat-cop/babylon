@@ -98,7 +98,10 @@ const renderResourceClaimRow = ({
     stop: null,
     manageWorkshop: null,
   };
-  if (resources.find((r) => r?.kind === 'AnarchySubject')) {
+  // Tenant clusters only expose start/stop/auto-stop when they belong to a workshop.
+  const isTenantClusterItem = !!resourceClaim.metadata.annotations?.[`${BABYLON_DOMAIN}/tenant-cluster-pool`];
+  const hideRunControls = isTenantClusterItem && !workshopName;
+  if (!hideRunControls && resources.find((r) => r?.kind === 'AnarchySubject')) {
     actionHandlers['runtime'] = () => showModal({ action: 'stop', modal: 'scheduleAction', resourceClaim });
     actionHandlers['start'] = () => showModal({ action: 'start', modal: 'action', resourceClaim });
     actionHandlers['stop'] = () => showModal({ action: 'stop', modal: 'action', resourceClaim });
@@ -181,14 +184,18 @@ const renderResourceClaimRow = ({
   const autoStopCell = (
     // Auto-stop
     <span key="resource-claim-auto-stop">
-      <AutoStopDestroy
-        time={autoStopTime}
-        onClick={actionHandlers.runtime}
-        isDisabled={isLocked}
-        className="services-list__schedule-btn"
-        type="auto-stop"
-        resourceClaim={resourceClaim}
-      />
+      {!hideRunControls ? (
+        <AutoStopDestroy
+          time={autoStopTime}
+          onClick={actionHandlers.runtime}
+          isDisabled={isLocked}
+          className="services-list__schedule-btn"
+          type="auto-stop"
+          resourceClaim={resourceClaim}
+        />
+      ) : (
+        '-'
+      )}
     </span>
   );
 
@@ -216,7 +223,7 @@ const renderResourceClaimRow = ({
         gap: 'var(--pf-t--global--spacer--sm)',
       }}
     >
-      {!isManagedInstance ? (
+      {!isManagedInstance && !hideRunControls ? (
         <ButtonCircleIcon
           isDisabled={isLocked || !checkResourceClaimCanStart(resourceClaim)}
           onClick={actionHandlers.start}
@@ -225,7 +232,7 @@ const renderResourceClaimRow = ({
           key="actions__start"
         />
       ) : null}
-      {!isManagedInstance ? (
+      {!isManagedInstance && !hideRunControls ? (
         <ButtonCircleIcon
           isDisabled={isLocked || !checkResourceClaimCanStop(resourceClaim)}
           onClick={actionHandlers.stop}
