@@ -726,10 +726,12 @@ const ServicesItemComponent: React.FC<{
     lifespan: () => showModal({ action: 'retirement', modal: 'scheduleAction', resourceClaim }),
   };
 
-  if (!isTenantClusterItem && anarchySubjects.find((anarchySubject) => canExecuteAction(anarchySubject, 'start'))) {
+  // Tenant clusters only expose start/stop/auto-stop when they belong to a workshop.
+  const hideRunControls = isTenantClusterItem && !workshopName;
+  if (!hideRunControls && anarchySubjects.find((anarchySubject) => canExecuteAction(anarchySubject, 'start'))) {
     actionHandlers.start = () => showModal({ action: 'start', modal: 'action', resourceClaim });
   }
-  if (!isTenantClusterItem && anarchySubjects.find((anarchySubject) => canExecuteAction(anarchySubject, 'stop'))) {
+  if (!hideRunControls && anarchySubjects.find((anarchySubject) => canExecuteAction(anarchySubject, 'stop'))) {
     actionHandlers.stop = () => showModal({ action: 'stop', modal: 'action', resourceClaim });
     actionHandlers.runtime = () => showModal({ action: 'stop', modal: 'scheduleAction', resourceClaim });
   }
@@ -1218,7 +1220,7 @@ const ServicesItemComponent: React.FC<{
                       </DescriptionListGroup>
                     ) : null}
 
-                    {!isTenantClusterItem ? (
+                    {!hideRunControls ? (
                       <DescriptionListGroup>
                         <DescriptionListTerm>Auto-stop</DescriptionListTerm>
                         <DescriptionListDescription>
