@@ -49,7 +49,7 @@
     "babel-loader": "^10.1.1",
     "babel-plugin-transform-imports": "^2.0.0",
     "copy-webpack-plugin": "^14.0.0",
-    "dotenv-webpack": "^9.0.0",
+    "dotenv-webpack": "^10.0.0",
     "eslint": "^10.17.0",
     "file-loader": "^6.2.0",
     "globals": "^17.15.0",
