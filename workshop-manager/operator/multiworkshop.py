@@ -678,60 +678,64 @@ class MultiWorkshop(CachedKopfObject):
 
     async def sync_workshops_schedule(self, logger):
         """Sync auto-stop and auto-destroy dates from this MultiWorkshop to child
-        workshops that have lock-enabled turned on.
+        Workshops and SelfPacedLabs that have lock-enabled turned on.
 
-        When lock-enabled is true, the workshop's lifespan and action schedule
-        must stay in sync with the parent MultiWorkshop's startDate/endDate.
+        When lock-enabled is true, the child's lifespan (and, for Workshops, the
+        action schedule) must stay in sync with the parent MultiWorkshop's
+        startDate/endDate. SelfPacedLabs have no action schedule, only a lifespan.
 
-        Iterates over the MultiWorkshop's assets and queries each workshop
-        individually, since workshops may reside in different namespaces.
+        Iterates over the MultiWorkshop's assets and queries each child
+        individually, since they may reside in different namespaces.
         """
         for asset in self.assets:
             asset_type = asset.get('type', 'Workshop')
-            ws_name = asset.get('name', '').strip()
-            if asset_type == 'external' or not ws_name:
+            asset_name = asset.get('name', '').strip()
+            if asset_type == 'external' or not asset_name:
                 continue
 
-            ws_namespace = asset.get('namespace', self.namespace)
+            is_spl = asset_type == 'SelfPacedLab'
+            plural = 'selfpacedlabs' if is_spl else 'workshops'
+            kind = 'SelfPacedLab' if is_spl else 'Workshop'
+            asset_namespace = asset.get('namespace') or self.namespace
 
             try:
                 item = await OperatorRuntime.custom_objects_api.get_namespaced_custom_object(
                     group=OperatorRuntime.babylon_domain,
                     version=OperatorRuntime.babylon_api_version,
-                    namespace=ws_namespace,
-                    plural='workshops',
-                    name=ws_name,
+                    namespace=asset_namespace,
+                    plural=plural,
+                    name=asset_name,
                 )
             except k8sApiException as e:
                 if e.status == 404:
-                    logger.debug(f"Workshop {ws_name} in {ws_namespace} not found, skipping schedule sync")
+                    logger.debug(f"{kind} {asset_name} in {asset_namespace} not found, skipping schedule sync")
                 else:
-                    logger.warning(f"Failed to get workshop {ws_name} in {ws_namespace} for schedule sync on {self}: {e}")
+                    logger.warning(f"Failed to get {kind} {asset_name} in {asset_namespace} for schedule sync on {self}: {e}")
                 continue
             except Exception as e:
-                logger.warning(f"Failed to get workshop {ws_name} in {ws_namespace} for schedule sync on {self}: {e}")
+                logger.warning(f"Failed to get {kind} {asset_name} in {asset_namespace} for schedule sync on {self}: {e}")
                 continue
 
-            ws_labels = item.get('metadata', {}).get('labels', {})
-            lock_enabled = ws_labels.get(f'{OperatorRuntime.demo_domain}/lock-enabled', 'false')
+            item_labels = item.get('metadata', {}).get('labels', {})
+            lock_enabled = item_labels.get(f'{OperatorRuntime.demo_domain}/lock-enabled', 'false')
             if lock_enabled != 'true':
                 continue
 
-            ws_spec = item.get('spec', {})
-            ws_lifespan = ws_spec.get('lifespan', {})
-            ws_action_schedule = ws_spec.get('actionSchedule', {})
+            item_spec = item.get('spec', {})
+            item_lifespan = item_spec.get('lifespan', {})
+            item_action_schedule = item_spec.get('actionSchedule', {})
 
             patch_spec = {}
 
             if self.start_date:
-                if ws_lifespan.get('start') != self.start_date:
+                if item_lifespan.get('start') != self.start_date:
                     patch_spec.setdefault('lifespan', {})['start'] = self.start_date
-                if ws_action_schedule.get('start') != self.start_date:
+                if not is_spl and item_action_schedule.get('start') != self.start_date:
                     patch_spec.setdefault('actionSchedule', {})['start'] = self.start_date
             if self.end_date:
-                if ws_lifespan.get('end') != self.end_date:
+                if item_lifespan.get('end') != self.end_date:
                     patch_spec.setdefault('lifespan', {})['end'] = self.end_date
-                if ws_action_schedule.get('stop') != self.end_date:
+                if not is_spl and item_action_schedule.get('stop') != self.end_date:
                     patch_spec.setdefault('actionSchedule', {})['stop'] = self.end_date
 
             if not patch_spec:
@@ -741,18 +745,18 @@ class MultiWorkshop(CachedKopfObject):
                 await OperatorRuntime.custom_objects_api.patch_namespaced_custom_object(
                     group=OperatorRuntime.babylon_domain,
                     version=OperatorRuntime.babylon_api_version,
-                    namespace=ws_namespace,
-                    plural='workshops',
-                    name=ws_name,
+                    namespace=asset_namespace,
+                    plural=plural,
+                    name=asset_name,
                     body={'spec': patch_spec},
                     _content_type='application/merge-patch+json',
                 )
                 logger.info(
-                    f"Synced schedule from {self} to locked Workshop {ws_name} in {ws_namespace}: {patch_spec}"
+                    f"Synced schedule from {self} to locked {kind} {asset_name} in {asset_namespace}: {patch_spec}"
                 )
             except Exception as e:
                 logger.error(
-                    f"Failed to sync schedule to Workshop {ws_name} in {ws_namespace} from {self}: {e}"
+                    f"Failed to sync schedule to {kind} {asset_name} in {asset_namespace} from {self}: {e}"
                 )
 
     async def update_workshop_ids(self, logger=None):
