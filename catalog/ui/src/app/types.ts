@@ -693,6 +693,15 @@ export interface WorkshopSpec {
   };
 }
 
+/** Reported by workshop-manager / selfpacedlab-manager when they stop creating replacement instances. */
+export interface BackfillHalt {
+  reason?: 'FailureThreshold' | 'PreProvisionFailureBackoff' | string;
+  message?: string;
+}
+
+/** `status.backfillHalted` on a Workshop or SelfPacedLab, keyed by WorkshopProvision / SelfPacedLabProvisionItem name. */
+export type BackfillHaltedStatus = Record<string, BackfillHalt | null | undefined> | null | undefined;
+
 export interface SelfPacedLab extends K8sObject {
   spec: SelfPacedLabSpec;
   status?: {
@@ -700,7 +709,10 @@ export interface SelfPacedLab extends K8sObject {
       ready?: number;
       provisioning?: number;
       assigned?: number;
+      failed?: number;
+      preProvisionFailed?: number;
     };
+    backfillHalted?: BackfillHaltedStatus;
     selfPacedLabURL?: string;
   };
 }
@@ -728,6 +740,8 @@ export interface SelfPacedLabProvisionItem extends K8sObject {
     provisioningCount?: number;
     assignedCount?: number;
     failedCount?: number;
+    preProvisionFailedCount?: number;
+    backfillHalted?: BackfillHalt | null;
   };
 }
 

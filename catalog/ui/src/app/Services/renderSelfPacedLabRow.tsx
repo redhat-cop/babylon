@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import OpenshiftConsoleLink from '@app/components/OpenshiftConsoleLink';
 import AutoStopDestroy from '@app/components/AutoStopDestroy';
 import Label from '@app/components/Label';
+import { hasFailureThresholdHalt } from '@app/components/BackfillHaltedAlert';
 import SelfPacedLabStatus from '@app/components/SelfPacedLabStatus';
 import ScheduledStatus from '@app/components/ScheduledStatus';
 import { getResourceClaimClusters } from './service-utils';
@@ -57,6 +58,14 @@ const renderSelfPacedLabRow = ({
       <Label key="selfpacedlab-name__type" tooltipDescription={<div>Self-paced lab with warm pool of pre-provisioned instances</div>}>
         Self-Paced Lab
       </Label>
+      {hasFailureThresholdHalt(selfPacedLab.status?.backfillHalted) ? (
+        <Label
+          key="selfpacedlab-name__backfill-halted"
+          tooltipDescription={<div>Failed instances are no longer being replaced because too many failed during provisioning</div>}
+        >
+          Provisioning halted
+        </Label>
+      ) : null}
       {isAdmin ? <OpenshiftConsoleLink key="selfpacedlab-name__console" resource={selfPacedLab} /> : null}
     </div>
   );
