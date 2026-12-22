@@ -63,7 +63,7 @@
     "postcss-loader": "^8.2.2",
     "prettier": "^3.10.2",
     "prop-types": "^15.8.1",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "sirv-cli": "^3.0.1",
     "ts-jest": "^29.4.15",
     "tsconfig-paths-webpack-plugin": "^4.2.0",
