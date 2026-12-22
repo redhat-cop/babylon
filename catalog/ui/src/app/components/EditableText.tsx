@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Spinner, Content, TextArea, TextInput, ContentVariants } from '@patternfly/react-core';
 import PencilAltIcon from '@patternfly/react-icons/dist/js/icons/pencil-alt-icon';
+import CopyToClipboard from './CopyToClipboard';
 
 import './editable-text.css';
 
@@ -69,19 +70,22 @@ const EditableText: React.FC<{
   }
   if (componentType === 'Password') {
     return (
-      <Content
-        component={ContentVariants.p}
-        className={value ? 'editable-text-value' : 'editable-text-placeholder'}
-        onClick={beginEditing}
-      >
-        {value ? '********' : '- none -'}
-        <Button
+      <div className="editable-text-password">
+        <Content
+          component={ContentVariants.p}
+          className={value ? 'editable-text-value' : 'editable-text-placeholder'}
           onClick={beginEditing}
-          variant="link"
-          style={{ padding: 0 }}
-          icon={updating ? <Spinner size="sm" /> : <PencilAltIcon />}
-        />
-      </Content>
+        >
+          {value ? '********' : '- none -'}
+          <Button
+            onClick={beginEditing}
+            variant="link"
+            style={{ padding: 0 }}
+            icon={updating ? <Spinner size="sm" /> : <PencilAltIcon />}
+          />
+        </Content>
+        {value ? <CopyToClipboard text={value} label="Copy access password" variant="icon" /> : null}
+      </div>
     );
   }
   return (

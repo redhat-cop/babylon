@@ -89,6 +89,11 @@
   display: inline-block;
   max-width: 100%;
 }
+.services-item__copy-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--xs);
+}
 .services-item__provision-data--long-value {
   max-height: 150px;
   overflow-y: auto;

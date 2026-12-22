@@ -118,6 +118,7 @@ import { newOrderPath } from '@app/CatalogItemOrders/order-utils';
 import ServicesScheduleAction from './ServicesScheduleAction';
 import ServiceUsers from './ServiceUsers';
 import ResourceClaimStatus from './ResourceClaimStatus';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 import ServiceClusterDetails from './ServiceClusterDetails';
 import ServiceItemStatus from './ServiceItemStatus';
 import InfoTab from './InfoTab';
@@ -247,28 +248,51 @@ const ComponentDetailsList: React.FC<{
                           <DescriptionList isHorizontal className="services-item__provision-data">
                             {provisionDataEntries
                               .sort((a, b) => a[0].localeCompare(b[0]))
-                              .map(([key, value]) => (
-                                <DescriptionListGroup key={key}>
-                                  <DescriptionListTerm>{key}</DescriptionListTerm>
-                                  <DescriptionListDescription>
-                                    {typeof value === 'string' ? (
-                                      value.startsWith('https://') ? (
-                                        <a href={value} target="_blank" rel="noopener noreferrer">
-                                          <code>{value}</code>
-                                        </a>
-                                      ) : value.length > 200 ? (
-                                        <div className="services-item__provision-data--long-value">
-                                          <code>{value}</code>
-                                        </div>
+                              .map(([key, value]) => {
+                                const isPassword = key.toLowerCase().includes('password');
+                                const isLink = typeof value === 'string' && value.startsWith('https://');
+                                return (
+                                  <DescriptionListGroup key={key}>
+                                    <DescriptionListTerm>{key}</DescriptionListTerm>
+                                    <DescriptionListDescription>
+                                      {typeof value === 'string' ? (
+                                        isLink ? (
+                                          <div className="services-item__copy-value">
+                                            <a href={value} target="_blank" rel="noopener noreferrer">
+                                              <code>{value}</code>
+                                            </a>
+                                            <CopyToClipboard text={value} label={`Copy ${key}`} variant="icon" />
+                                          </div>
+                                        ) : (
+                                          <div className="services-item__copy-value">
+                                            {value.length > 200 ? (
+                                              <div className="services-item__provision-data--long-value">
+                                                <code>{value}</code>
+                                              </div>
+                                            ) : (
+                                              <code>{value}</code>
+                                            )}
+                                            {isPassword ? (
+                                              <CopyToClipboard text={value} label={`Copy ${key}`} variant="icon" />
+                                            ) : null}
+                                          </div>
+                                        )
                                       ) : (
-                                        <code>{value}</code>
-                                      )
-                                    ) : (
-                                      <code>{JSON.stringify(value)}</code>
-                                    )}
-                                  </DescriptionListDescription>
-                                </DescriptionListGroup>
-                              ))}
+                                        <div className="services-item__copy-value">
+                                          <code>{JSON.stringify(value)}</code>
+                                          {isPassword ? (
+                                            <CopyToClipboard
+                                              text={JSON.stringify(value) ?? ''}
+                                              label={`Copy ${key}`}
+                                              variant="icon"
+                                            />
+                                          ) : null}
+                                        </div>
+                                      )}
+                                    </DescriptionListDescription>
+                                  </DescriptionListGroup>
+                                );
+                              })}
                           </DescriptionList>
                         </DescriptionListDescription>
                       </DescriptionListGroup>

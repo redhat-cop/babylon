@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Form, FormGroup, TextArea, TextInput } from '@patternfly/react-core';
+import { Form, FormGroup, InputGroup, TextArea, TextInput } from '@patternfly/react-core';
 import { Select, SelectOption, SelectList, MenuToggle } from '@patternfly/react-core';
 import type { MenuToggleElement } from '@patternfly/react-core';
 import { createWorkshopForMultiuserService } from '@app/api';
 import type { ResourceClaim } from '@app/types';
 import { displayName, randomString } from '@app/util';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 
 const ServicesCreateWorkshop: React.FC<{
   resourceClaim?: ResourceClaim;
@@ -56,12 +57,15 @@ const ServicesCreateWorkshop: React.FC<{
         />
       </FormGroup>
       <FormGroup fieldId="workshopAccessPassword" label="Access Password">
-        <TextInput
-          id="workshopAccessPassword"
-          isRequired={true}
-          onChange={(_event, v) => setWorkshopAccessPassword(v)}
-          value={workshopAccessPassword}
-        />
+        <InputGroup>
+          <TextInput
+            id="workshopAccessPassword"
+            isRequired={true}
+            onChange={(_event, v) => setWorkshopAccessPassword(v)}
+            value={workshopAccessPassword}
+          />
+          <CopyToClipboard text={workshopAccessPassword} label="Copy access password" variant="icon" />
+        </InputGroup>
       </FormGroup>
       <FormGroup fieldId="workshopRegistration" label="User Registration">
         <Select

@@ -534,6 +534,22 @@
   50% { opacity: 0.7; }
 }
 
+/* ── Copy button on the bar (keyboard accessible) ── */
+.timeline-bar__badge--copy {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.timeline-bar__copy-button.pf-v6-c-button {
+  min-height: 0;
+  height: 18px;
+  padding: 0 3px;
+  color: inherit;
+  background: transparent;
+  border: none;
+}
+
 /* ── Tooltip ── */
 .timeline-bar-tooltip {
   font-size: 13px;
@@ -560,6 +576,12 @@
 
 .timeline-bar-tooltip-table td {
   padding: 2px 0;
+}
+
+.timeline-tooltip-password-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--xs);
 }
 
 .timeline-bar-tooltip-table td:first-child {

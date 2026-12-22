@@ -1,6 +1,6 @@
 import React from 'react';
 import { SWRConfig } from 'swr';
-import { generateSession, render, waitFor, screen } from '../utils/test-utils';
+import { act, fireEvent, generateSession, render, waitFor, screen } from '../utils/test-utils';
 import { within, render as rtlRender } from '@testing-library/react';
 import { EmptyState as PFEmptyState } from '@patternfly/react-core';
 import Ops, { getWorkshopScheduleStartMs, getWorkshopStopMs, getWorkshopDestroyMs } from './Ops';
@@ -179,6 +179,13 @@ const ws4 = makeWorkshop({ name: 'ws-ansible-2', displayName: 'Ansible Lab', wor
 const wsMulti = makeWorkshop({
   name: 'ws-multi-child',
   displayName: 'Multi Child',
+  accessPassword: 'multi-pw-1',
+  multiworkshopSource: 'parent-multi',
+});
+const wsMulti2 = makeWorkshop({
+  name: 'ws-multi-child-2',
+  displayName: 'Multi Child Two',
+  accessPassword: 'multi-pw-2',
   multiworkshopSource: 'parent-multi',
 });
 const wsFailed = makeWorkshop({ name: 'ws-failed-prov', displayName: 'Failed Provision Workshop' });
@@ -189,7 +196,7 @@ const wsNoAutoStop = makeWorkshop({
   destroyDate: new Date(Date.now() + 365 * 86400000).toISOString(),
 });
 
-const allWorkshops = [ws1, ws2, ws3, ws4, wsMulti, wsFailed, wsNoAutoStop];
+const allWorkshops = [ws1, ws2, ws3, ws4, wsMulti, wsMulti2, wsFailed, wsNoAutoStop];
 
 const provisionData: Record<string, WorkshopProvision[]> = {
   [ws1.metadata.name]: [makeProvision(ws1.metadata.name, 5)],
@@ -197,6 +204,7 @@ const provisionData: Record<string, WorkshopProvision[]> = {
   [ws3.metadata.name]: [],
   [ws4.metadata.name]: [makeProvision(ws4.metadata.name, 3)],
   [wsMulti.metadata.name]: [makeProvision(wsMulti.metadata.name, 2)],
+  [wsMulti2.metadata.name]: [makeProvision(wsMulti2.metadata.name, 2)],
   [wsFailed.metadata.name]: [makeProvision(wsFailed.metadata.name, 5, TEST_NAMESPACE, 5)],
   [wsNoAutoStop.metadata.name]: [makeProvision(wsNoAutoStop.metadata.name, 1)],
 };
@@ -211,6 +219,7 @@ const assignmentData: Record<string, WorkshopUserAssignment[]> = {
   [ws3.metadata.name]: [],
   [ws4.metadata.name]: [makeAssignment(ws4.metadata.name, 'user3@test.com')],
   [wsMulti.metadata.name]: [],
+  [wsMulti2.metadata.name]: [],
   [wsFailed.metadata.name]: [],
 };
 
@@ -232,6 +241,10 @@ const resourceClaimData: Record<string, ResourceClaim[]> = {
   [wsMulti.metadata.name]: [
     makeResourceClaim(wsMulti.metadata.name, 'Provisioning', 0),
     makeResourceClaim(wsMulti.metadata.name, 'Provisioning', 1),
+  ],
+  [wsMulti2.metadata.name]: [
+    makeResourceClaim(wsMulti2.metadata.name, 'Provisioning', 0),
+    makeResourceClaim(wsMulti2.metadata.name, 'Provisioning', 1),
   ],
   [wsFailed.metadata.name]: [
     makeResourceClaim(wsFailed.metadata.name, 'Provision Failed', 0),
@@ -400,6 +413,59 @@ describe('Ops Component', () => {
       });
     });
 
+    test('copies a masked password without revealing it', async () => {
+      const writeText = jest.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      await renderOps();
+      await waitFor(() => {
+        expect(screen.getByText('Show passwords')).toBeInTheDocument();
+      });
+      expect(screen.queryByText('redhat123')).not.toBeInTheDocument();
+
+      const copyButton = screen.getByRole('button', { name: 'Copy access password' });
+      await act(async () => {
+        fireEvent.click(copyButton);
+      });
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('redhat123'));
+      expect(screen.queryByText('redhat123')).not.toBeInTheDocument();
+      expect(screen.getByText('Show passwords')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Show passwords'));
+      await waitFor(() => expect(screen.getByText('redhat123')).toBeInTheDocument());
+      await act(async () => {
+        fireEvent.click(copyButton);
+      });
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('redhat123'));
+      expect(screen.getByText('Hide passwords')).toBeInTheDocument();
+    });
+
+    test('copies each multi-asset password without revealing masked values', async () => {
+      const writeText = jest.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      await renderOps();
+      await waitFor(() => {
+        expect(screen.getByText('Multi Asset Event')).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/multi-pw-1/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/multi-pw-2/)).not.toBeInTheDocument();
+
+      const firstCopy = screen.getByRole('button', { name: 'Copy password for Multi Child' });
+      const secondCopy = screen.getByRole('button', { name: 'Copy password for Multi Child Two' });
+      await act(async () => {
+        fireEvent.click(firstCopy);
+      });
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('multi-pw-1'));
+      await act(async () => {
+        fireEvent.click(secondCopy);
+      });
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('multi-pw-2'));
+
+      expect(screen.queryByText(/multi-pw-1/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/multi-pw-2/)).not.toBeInTheDocument();
+      expect(screen.getByText('Show passwords')).toBeInTheDocument();
+    });
+
     test('shows "Open" registration labels', async () => {
       await renderOps();
       await waitFor(() => {
@@ -413,6 +479,26 @@ describe('Ops Component', () => {
       await waitFor(() => {
         expect(screen.getByText('abc123')).toBeInTheDocument();
       });
+    });
+
+    test('copies the workshop URL without nesting the button in the link', async () => {
+      const writeText = jest.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      await renderOps();
+      await waitFor(() => {
+        expect(screen.getByText('abc123')).toBeInTheDocument();
+      });
+
+      const copyButton = screen.getByRole('button', { name: 'Copy workshop URL' });
+      const link = screen.getByRole('link', { name: /abc123/ });
+      expect(link).toHaveAttribute('href', `${window.location.origin}/workshop/abc123`);
+      expect(copyButton.closest('a')).toBeNull();
+
+      await act(async () => {
+        fireEvent.click(copyButton);
+      });
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/workshop/abc123`));
+      expect(link).toHaveAttribute('href', `${window.location.origin}/workshop/abc123`);
     });
 
     test('shows "No auto-stop" when stop date is >6 months out', async () => {

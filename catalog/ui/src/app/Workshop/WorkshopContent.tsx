@@ -1,5 +1,11 @@
 import React, { useMemo } from 'react';
 import RenderedContent from '@app/components/RenderedContent';
+import {
+  DescriptionList,
+  DescriptionListDescription,
+  DescriptionListGroup,
+  DescriptionListTerm,
+} from '@patternfly/react-core';
 import * as yaml from 'js-yaml';
 import ExternalLinkAltIcon from '@patternfly/react-icons/dist/js/icons/external-link-alt-icon';
 import EditorViewer from '@app/components/Editor/EditorViewer';
@@ -9,6 +15,7 @@ import type { WorkshopDetails } from './workshopApi';
 import { createAsciiDocAttributes } from '@app/Services/service-utils';
 import type { MessageTemplate } from '@app/types';
 import AdocWrapper from '@app/components/AdocWrapper';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 
 import './workshop-content.css';
 
@@ -51,6 +58,13 @@ const WorkshopContent: React.FC<{
     [userAssignment.messages],
   );
 
+  const copyableDataEntries = userAssignment.data
+    ? Object.entries(userAssignment.data).filter(
+        ([key, value]) =>
+          key.toLowerCase().includes('password') || (typeof value === 'string' && value.startsWith('https://')),
+      )
+    : [];
+
   if (userAssignment.labUserInterface?.url && labUserInterfaceRedirect === true) {
     window.location.href = userAssignment.labUserInterface.url;
   }
@@ -83,14 +97,21 @@ const WorkshopContent: React.FC<{
           {userAssignment.labUserInterface ? (
             <div className="workshop-content__card">
               <h3 className="workshop-content__card-label">Lab User Interface</h3>
-              <a
-                href={userAssignment.labUserInterface.url}
-                target="_blank"
-                rel="noreferrer"
-                className="workshop-content__link"
-              >
-                {userAssignment.labUserInterface.url} <ExternalLinkAltIcon />
-              </a>
+              <span className="workshop-content__copy-value">
+                <a
+                  href={userAssignment.labUserInterface.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="workshop-content__link"
+                >
+                  {userAssignment.labUserInterface.url} <ExternalLinkAltIcon />
+                </a>
+                <CopyToClipboard
+                  text={userAssignment.labUserInterface.url}
+                  label="Copy Lab User Interface URL"
+                  variant="icon"
+                />
+              </span>
             </div>
           ) : null}
 
@@ -107,6 +128,31 @@ const WorkshopContent: React.FC<{
               {userAssignment.data ? (
                 <div className="workshop-content__card">
                   <h3 className="workshop-content__card-label">Data</h3>
+                  {copyableDataEntries.length > 0 ? (
+                    <DescriptionList isHorizontal className="workshop-content__copy-data">
+                      {copyableDataEntries.map(([key, value]) => {
+                        const stringValue = typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
+                        const isLink = typeof value === 'string' && value.startsWith('https://');
+                        return (
+                          <DescriptionListGroup key={key}>
+                            <DescriptionListTerm>{key}</DescriptionListTerm>
+                            <DescriptionListDescription>
+                              <span className="workshop-content__copy-value">
+                                {isLink ? (
+                                  <a href={value} target="_blank" rel="noopener noreferrer">
+                                    <code>{value}</code>
+                                  </a>
+                                ) : (
+                                  <code>{stringValue}</code>
+                                )}
+                                <CopyToClipboard text={stringValue} label={`Copy ${key}`} variant="icon" />
+                              </span>
+                            </DescriptionListDescription>
+                          </DescriptionListGroup>
+                        );
+                      })}
+                    </DescriptionList>
+                  ) : null}
                   <pre className="workshop-content__pre">
                     {yaml.dump(
                       Object.keys(userAssignment.data).length === 1

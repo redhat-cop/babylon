@@ -9,6 +9,7 @@ import {
 import { BABYLON_DOMAIN } from '@app/util';
 import type { ResourceClaim } from '@app/types';
 import ExternalLinkAltIcon from '@patternfly/react-icons/dist/js/icons/external-link-alt-icon';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 
 const UserMessage: React.FC<{
   userName: string;
@@ -35,9 +36,12 @@ const UserMessage: React.FC<{
           <DescriptionListGroup>
             <DescriptionListTerm>Lab URL</DescriptionListTerm>
             <DescriptionListDescription>
-              <a href={userLabUrl} target="_blank" rel="noopener noreferrer">
-                {userLabUrl} <ExternalLinkAltIcon />
-              </a>
+              <span className="services-item__copy-value">
+                <a href={userLabUrl} target="_blank" rel="noopener noreferrer">
+                  {userLabUrl} <ExternalLinkAltIcon />
+                </a>
+                <CopyToClipboard text={userLabUrl} label={`Copy lab URL for ${userName}`} variant="icon" />
+              </span>
             </DescriptionListDescription>
           </DescriptionListGroup>
         ) : null}
@@ -52,24 +56,42 @@ const UserMessage: React.FC<{
             <DescriptionListTerm>User Data</DescriptionListTerm>
             <DescriptionListDescription>
               <DescriptionList isHorizontal className="service-users__user-data">
-                {userDataEntries.map(([key, value]) => (
-                  <DescriptionListGroup key={key}>
-                    <DescriptionListTerm>{key}</DescriptionListTerm>
-                    <DescriptionListDescription>
-                      {typeof value === 'string' ? (
-                        value.startsWith('https://') ? (
-                          <a href={value} target="_blank" rel="noopener noreferrer">
-                            <code>{value}</code>
-                          </a>
+                {userDataEntries.map(([key, value]) => {
+                  const isPassword = key.toLowerCase().includes('password');
+                  const isLink = typeof value === 'string' && value.startsWith('https://');
+                  return (
+                    <DescriptionListGroup key={key}>
+                      <DescriptionListTerm>{key}</DescriptionListTerm>
+                      <DescriptionListDescription>
+                        {typeof value === 'string' ? (
+                          <span className="services-item__copy-value">
+                            {isLink ? (
+                              <a href={value} target="_blank" rel="noopener noreferrer">
+                                <code>{value}</code>
+                              </a>
+                            ) : (
+                              <code>{value}</code>
+                            )}
+                            {isPassword || isLink ? (
+                              <CopyToClipboard text={value} label={`Copy ${key}`} variant="icon" />
+                            ) : null}
+                          </span>
                         ) : (
-                          <code>{value}</code>
-                        )
-                      ) : (
-                        <code>{JSON.stringify(value)}</code>
-                      )}
-                    </DescriptionListDescription>
-                  </DescriptionListGroup>
-                ))}
+                          <span className="services-item__copy-value">
+                            <code>{JSON.stringify(value)}</code>
+                            {isPassword ? (
+                              <CopyToClipboard
+                                text={JSON.stringify(value) ?? ''}
+                                label={`Copy ${key}`}
+                                variant="icon"
+                              />
+                            ) : null}
+                          </span>
+                        )}
+                      </DescriptionListDescription>
+                    </DescriptionListGroup>
+                  );
+                })}
               </DescriptionList>
             </DescriptionListDescription>
           </DescriptionListGroup>
