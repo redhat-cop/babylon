@@ -144,5 +144,86 @@ class UpdateWorkshopIdsTest(unittest.TestCase):
         api.get_namespaced_custom_object.assert_not_awaited()
 
 
+LOCK_LABEL = 'demo.redhat.com/lock-enabled'
+
+
+def install_schedule_api(resources):
+    """resources: {(plural, namespace, name): {'labels': ..., 'spec': ...}}; anything else 404s."""
+    async def get(group, version, namespace, plural, name):
+        key = (plural, namespace, name)
+        if key not in resources:
+            raise multiworkshop.k8sApiException(status=404)
+        r = resources[key]
+        return {'metadata': {'name': name, 'labels': r.get('labels', {})}, 'spec': r.get('spec', {})}
+
+    api = MagicMock()
+    api.get_namespaced_custom_object = AsyncMock(side_effect=get)
+    api.patch_namespaced_custom_object = AsyncMock()
+    multiworkshop.OperatorRuntime.custom_objects_api = api
+    return api
+
+
+def make_scheduled_mw(assets, start='2026-12-21T17:32:40Z', end='2027-01-22T12:00:00Z'):
+    return multiworkshop.MultiWorkshop(
+        meta={'name': 'event-1', 'namespace': 'user-ns', 'uid': 'uid-1'},
+        spec={'assets': assets, 'startDate': start, 'endDate': end},
+    )
+
+
+class SyncWorkshopsScheduleTest(unittest.TestCase):
+    def test_syncs_locked_selfpacedlab_lifespan_only(self):
+        api = install_schedule_api({
+            ('selfpacedlabs', 'user-ns', 'spl-a'): {
+                'labels': {LOCK_LABEL: 'true'},
+                'spec': {'lifespan': {'start': '2026-12-21T17:32:40Z', 'end': '2026-12-23T01:32:40Z'}},
+            },
+        })
+        mw = make_scheduled_mw([{'key': 'a', 'name': 'spl-a', 'namespace': 'user-ns', 'type': 'SelfPacedLab'}])
+        asyncio.run(mw.sync_workshops_schedule(MagicMock()))
+        api.patch_namespaced_custom_object.assert_awaited_once()
+        kwargs = api.patch_namespaced_custom_object.await_args.kwargs
+        self.assertEqual(kwargs['plural'], 'selfpacedlabs')
+        self.assertEqual(kwargs['name'], 'spl-a')
+        self.assertEqual(kwargs['body'], {'spec': {'lifespan': {'end': '2027-01-22T12:00:00Z'}}})
+
+    def test_syncs_locked_workshop_lifespan_and_action_schedule(self):
+        api = install_schedule_api({
+            ('workshops', 'user-ns', 'ws-a'): {
+                'labels': {LOCK_LABEL: 'true'},
+                'spec': {
+                    'lifespan': {'start': '2026-12-21T17:32:40Z', 'end': '2026-12-23T01:32:40Z'},
+                    'actionSchedule': {'start': '2026-12-21T17:32:40Z', 'stop': '2026-12-23T01:32:40Z'},
+                },
+            },
+        })
+        mw = make_scheduled_mw([{'key': 'a', 'name': 'ws-a', 'namespace': 'user-ns', 'type': 'Workshop'}])
+        asyncio.run(mw.sync_workshops_schedule(MagicMock()))
+        kwargs = api.patch_namespaced_custom_object.await_args.kwargs
+        self.assertEqual(kwargs['plural'], 'workshops')
+        self.assertEqual(kwargs['body'], {'spec': {
+            'lifespan': {'end': '2027-01-22T12:00:00Z'},
+            'actionSchedule': {'stop': '2027-01-22T12:00:00Z'},
+        }})
+
+    def test_skips_unlocked_and_in_sync(self):
+        api = install_schedule_api({
+            ('selfpacedlabs', 'user-ns', 'spl-unlocked'): {
+                'labels': {LOCK_LABEL: 'false'},
+                'spec': {'lifespan': {'end': '2026-12-23T01:32:40Z'}},
+            },
+            ('selfpacedlabs', 'user-ns', 'spl-synced'): {
+                'labels': {LOCK_LABEL: 'true'},
+                'spec': {'lifespan': {'start': '2026-12-21T17:32:40Z', 'end': '2027-01-22T12:00:00Z'}},
+            },
+        })
+        mw = make_scheduled_mw([
+            {'key': 'a', 'name': 'spl-unlocked', 'namespace': 'user-ns', 'type': 'SelfPacedLab'},
+            {'key': 'b', 'name': 'spl-synced', 'namespace': 'user-ns', 'type': 'SelfPacedLab'},
+            {'key': 'c', 'name': 'Docs', 'type': 'external'},
+        ])
+        asyncio.run(mw.sync_workshops_schedule(MagicMock()))
+        api.patch_namespaced_custom_object.assert_not_awaited()
+
+
 if __name__ == '__main__':
     unittest.main()
