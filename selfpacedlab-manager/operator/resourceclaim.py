@@ -77,6 +77,40 @@ class ResourceClaim(K8sObject):
         return False
 
     @property
+    def deployer_job_launched(self) -> bool:
+        """Return whether a deployer job was launched to provision any resource.
+
+        When the governor fails before it launches the deployer, for example
+        because sandbox-api could not book a placement, the AnarchySubject
+        ends in provision-error and towerJobs.provision has no deployerJob."""
+        for resource in self.definition.get('status', {}).get('resources', []):
+            state = resource.get('state')
+            if not state or state.get('kind') != 'AnarchySubject':
+                continue
+            if state.get('status', {}).get('towerJobs', {}).get('provision', {}).get('deployerJob'):
+                return True
+        return False
+
+    @property
+    def provision_failed_datetime(self) -> datetime:
+        """Return when provisioning failed, falling back to creation time."""
+        latest = None
+        for resource in self.definition.get('status', {}).get('resources', []):
+            state = resource.get('state')
+            if not state or state.get('kind') != 'AnarchySubject':
+                continue
+            ts = state.get('status', {}).get('towerJobs', {}).get('provision', {}).get('completeTimestamp')
+            if not ts:
+                continue
+            try:
+                dt = datetime.strptime(ts, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+            except ValueError:
+                continue
+            if latest is None or dt > latest:
+                latest = dt
+        return latest or self.creation_datetime
+
+    @property
     def provision_complete(self):
         if 'status' not in self.definition \
         or 'resources' not in self.definition['status']:
