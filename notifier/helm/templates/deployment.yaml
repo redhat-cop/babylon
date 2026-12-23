@@ -71,6 +71,10 @@ spec:
         - name: ONLY_SEND_TO
           value: {{ . | quote }}
         {{- end }}
+        {{- with .Values.helpLink }}
+        - name: HELP_LINK
+          value: {{ . | quote }}
+        {{- end }}
         image: {{ include "babylon-notifier.image" . | quote }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         resources:

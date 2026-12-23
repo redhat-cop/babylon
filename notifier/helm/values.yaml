@@ -8,6 +8,10 @@ replicaCount: 1
 # Set onlySendTo for development to prevent accidental email delivery.
 #onlySendTo:
 
+# Help Center link in the email footer. Defaults to the RHDP service desk portal.
+# Partner deployments set https://connect.redhat.com/en/support
+#helpLink:
+
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
