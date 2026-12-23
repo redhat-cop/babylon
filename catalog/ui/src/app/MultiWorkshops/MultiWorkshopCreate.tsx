@@ -5,6 +5,7 @@ import useSWRImmutable from 'swr/immutable';
 import useSession from '@app/utils/useSession';
 import useServiceQuota from '@app/utils/useServiceQuota';
 import useHelpLink from '@app/utils/useHelpLink';
+import useIsInternalUser, { RHDP_SLACK_URL } from '@app/utils/useIsInternalUser';
 import {
   PageSection,
   Title,
@@ -83,6 +84,7 @@ const MultiWorkshopCreate: React.FC = () => {
   const [wgrNamespace, wgrName] = wgrParam ? wgrParam.split('/') : [null, null];
   const { userNamespace, isAdmin, serviceNamespaces, catalogNamespaces } = useSession().getSession();
   const helpLink = useHelpLink();
+  const isInternalUser = useIsInternalUser();
   const { isWorkshopOrderingBlocked, workshopOrderingBlockedMessage } = useSystemStatus();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCatalogSelectorOpen, setIsCatalogSelectorOpen] = useState(false);
@@ -586,17 +588,22 @@ const MultiWorkshopCreate: React.FC = () => {
           </p>
           <p style={{ marginTop: '8px' }}>
             We&apos;re actively working to improve this experience and would love your feedback! Please share your
-            thoughts and suggestions with us via the{' '}
-            <a href="https://app.slack.com/client/E030G10V24F/C04N203SNUW" target="_blank" rel="noopener noreferrer">
-              Slack forum
-            </a>{' '}
-            or{' '}
+            thoughts and suggestions with us{' '}
+            {isInternalUser ? (
+              <>
+                via the{' '}
+                <a href={RHDP_SLACK_URL} target="_blank" rel="noopener noreferrer">
+                  Slack forum
+                </a>{' '}
+                or{' '}
+              </>
+            ) : null}
             <a
               href="https://docs.google.com/forms/d/e/1FAIpQLSfwGW7ql2lDfaLDpg4Bgj_puFEVsM0El6-Nz8fyH48RnGLDrA/viewform?usp=sf_link"
               target="_blank"
               rel="noopener noreferrer"
             >
-              provide feedback through our form
+              {isInternalUser ? 'provide feedback through our form' : 'through our feedback form'}
             </a>
             .
           </p>
@@ -620,11 +627,16 @@ const MultiWorkshopCreate: React.FC = () => {
             If you need assistance or our workshop white glove service, please{' '}
             <a href={helpLink} target="_blank" rel="noopener noreferrer">
               raise a ticket with our team
-            </a>{' '}
-            or reach out via the{' '}
-            <a href="https://app.slack.com/client/E030G10V24F/C04N203SNUW" target="_blank" rel="noopener noreferrer">
-              Slack forum
             </a>
+            {isInternalUser ? (
+              <>
+                {' '}
+                or reach out via the{' '}
+                <a href={RHDP_SLACK_URL} target="_blank" rel="noopener noreferrer">
+                  Slack forum
+                </a>
+              </>
+            ) : null}
             .
           </p>
         </Alert>
