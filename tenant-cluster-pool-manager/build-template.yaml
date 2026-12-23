@@ -36,13 +36,12 @@ objects:
     resources: {}
     runPolicy: Serial
     source:
-      contextDir: tenant-cluster-pool-manager
       git:
         uri: ${GIT_REPO}
         ref: ${GIT_REF}
     strategy:
-      type: Source
+      type: Docker
       dockerStrategy:
-        dockerfilePath: Containerfile
+        dockerfilePath: tenant-cluster-pool-manager/Containerfile
         forcePull: true
     triggers: []

@@ -1,0 +1,35 @@
+# Common ignores.
+.agents
+.claude
+.claude-plugin
+.cursor
+.cursor-plugin
+.dockerignore
+.github
+.gitignore
+.gitlab-ci.yml
+.gitmodules
+.pylintrc
+AGENTS.md
+devfile.yaml
+Development.adoc
+README.adoc
+admin
+build-template.yaml
+catalog
+cli
+dev-requirements.txt
+docs
+helm
+openshift
+playbooks
+run-local.sh
+sonar-project.properties
+test
+test_*.py
+tools
+vendor
+
+# Workshop manager ignores.
+tests
+venv

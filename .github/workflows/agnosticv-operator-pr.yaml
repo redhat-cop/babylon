@@ -39,7 +39,7 @@ jobs:
         uses: docker/build-push-action@ac9327eae2b366085ac7f6a2d02df8aa8ead720a # v2.10.0
         if: env.IMAGE_TAGS
         with:
-          context: agnosticv-operator
+          context: .
           file: agnosticv-operator/Containerfile
           push: true
           tags: ${{ env.IMAGE_TAGS }}
