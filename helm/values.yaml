@@ -150,7 +150,7 @@ catalog:
       image:
         pullPolicy: IfNotPresent
         repository: quay.io/redhat-gpte/babylon-catalog-ui
-        tag: v1.0.0
+        tag: v1.0.1
       replicaCount: 1
       resources:
         requests:
@@ -224,7 +224,7 @@ notifier:
   image:
     repository: quay.io/rhpds/babylon-notifier
     pullPolicy: IfNotPresent
-    tag: v0.10.0
+    tag: v0.10.1
   namespace:
     create: true
     name: babylon-notifier
@@ -310,7 +310,7 @@ workshopManager:
   image:
     repository: quay.io/rhpds/babylon-workshop-manager
     pullPolicy: IfNotPresent
-    tag: v0.11.13
+    tag: v0.11.14
   jira:
     # Sync jira_credentials from Bitwarden (same vault item as catalog)
     deploy: true
@@ -335,7 +335,7 @@ selfpacedlabManager:
   image:
     repository: quay.io/rhpds/babylon-selfpacedlab-manager
     pullPolicy: IfNotPresent
-    tag: v0.0.3
+    tag: v0.0.4
   namespace:
     create: true
     name: babylon-selfpacedlab-manager

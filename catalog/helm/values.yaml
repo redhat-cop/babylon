@@ -70,7 +70,7 @@ ui:
   name: # default use chart name + '-ui'
   image:
     #override:
-    tag: v1.0.0
+    tag: v1.0.1
     repository: quay.io/redhat-gpte/babylon-catalog-ui
     pullPolicy: IfNotPresent
   replicaCount: 1
