@@ -134,9 +134,32 @@ spec:
             type: object
             x-kubernetes-preserve-unknown-fields: true
             properties:
+              backfillHalted:
+                description: >-
+                  Set while creation of replacement ResourceClaims is halted.
+                type: object
+                properties:
+                  reason:
+                    description: >-
+                      FailureThreshold when too many provisions failed after their deployer
+                      job ran, or PreProvisionFailureBackoff while pausing after a provision
+                      failed before its deployer job started.
+                    type: string
+                  message:
+                    description: Human readable explanation.
+                    type: string
               diffBase:
                 description: Kopf diffbase
                 type: string
+              failedCount:
+                description: Number of failed ResourceClaims, of either kind.
+                type: integer
+              preProvisionFailedCount:
+                description: >-
+                  Number of failed ResourceClaims where no deployer job was launched,
+                  such as sandbox placement failures. These don't count toward the
+                  failure threshold.
+                type: integer
               kopf:
                 description: Kopf status storage
                 type: object

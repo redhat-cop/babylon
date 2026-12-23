@@ -209,12 +209,19 @@ class SelfPacedLab(CachedKopfObject):
         total_ready_count = 0
         total_provisioning_count = 0
         total_assigned_count = 0
+        total_failed_count = 0
+        total_pre_provision_failed_count = 0
+        backfill_halted = {}
 
         for item in self.get_selfpacedlab_provision_items():
             item_status = item.status or {}
             total_ready_count += item_status.get('readyCount', 0)
             total_provisioning_count += item_status.get('provisioningCount', 0)
             total_assigned_count += item_status.get('assignedCount', 0)
+            total_failed_count += item_status.get('failedCount', 0)
+            total_pre_provision_failed_count += item_status.get('preProvisionFailedCount', 0)
+            if item_status.get('backfillHalted'):
+                backfill_halted[item.name] = item_status['backfillHalted']
 
         await self.merge_patch_status(
             {
@@ -222,6 +229,20 @@ class SelfPacedLab(CachedKopfObject):
                     "ready": total_ready_count,
                     "provisioning": total_provisioning_count,
                     "assigned": total_assigned_count,
+                    "failed": total_failed_count,
+                    "preProvisionFailed": total_pre_provision_failed_count,
                 },
+                "backfillHalted": self.__backfill_halted_patch(backfill_halted),
             }
         )
+
+    def __backfill_halted_patch(self, backfill_halted: dict) -> dict|None:
+        """Build a merge patch for status.backfillHalted, keyed by SelfPacedLabProvisionItem name.
+        Entries for items that are no longer halted are set to None to remove them."""
+        if not backfill_halted:
+            return None
+        patch = dict(backfill_halted)
+        for name in (self.status or {}).get('backfillHalted') or {}:
+            if name not in patch:
+                patch[name] = None
+        return patch

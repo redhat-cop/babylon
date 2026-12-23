@@ -17,6 +17,7 @@ import {
   isWorkshopLocked,
 } from '@app/Workshops/workshops-utils';
 import Label from '@app/components/Label';
+import { hasFailureThresholdHalt } from '@app/components/BackfillHaltedAlert';
 import PlayIcon from '@patternfly/react-icons/dist/js/icons/play-icon';
 import StopIcon from '@patternfly/react-icons/dist/js/icons/stop-icon';
 import ScheduledStatus from '@app/components/ScheduledStatus';
@@ -89,6 +90,14 @@ const renderWorkshopRow = ({
       {workshop.metadata.annotations?.[`${BABYLON_DOMAIN}/multiworkshop-source`] ? (
         <Label key="workshop-name__multi-asset" tooltipDescription={<div>This workshop is managed by a Multi Asset Workshop</div>}>
           Multi Asset Workshop
+        </Label>
+      ) : null}
+      {hasFailureThresholdHalt(workshop.status?.backfillHalted) ? (
+        <Label
+          key="workshop-name__backfill-halted"
+          tooltipDescription={<div>Failed instances are no longer being replaced because too many failed during provisioning</div>}
+        >
+          Provisioning halted
         </Label>
       ) : null}
       {isAdmin ? <OpenshiftConsoleLink key="workshop-name__console" resource={workshop} /> : null}

@@ -106,6 +106,7 @@ import TrashIcon from '@patternfly/react-icons/dist/js/icons/trash-icon';
 import PatientNumberInput from '@app/components/PatientNumberInput';
 import ResourceClaimDeleteModal from '@app/components/ResourceClaimDeleteModal';
 import SelfPacedLabStatus from '@app/components/SelfPacedLabStatus';
+import BackfillHaltedAlert from '@app/components/BackfillHaltedAlert';
 import ScheduledStatus from '@app/components/ScheduledStatus';
 import ResourcePoolSelector from '@app/components/ResourcePoolSelector';
 import SalesforceItemsList from '@app/components/SalesforceItemsList';
@@ -611,6 +612,11 @@ const SelfPacedLabItemComponent: React.FC<{
           </SplitItem>
         </Split>
       </PageSection>
+      {selfPacedLab.status?.backfillHalted ? (
+        <PageSection hasBodyWrapper={false} key="backfill-halted-alert">
+          <BackfillHaltedAlert halts={selfPacedLab.status.backfillHalted} kind="self-paced lab" />
+        </PageSection>
+      ) : null}
       <PageSection hasBodyWrapper={false} key="body" className="selfpacedlab-item__body">
         <Tabs
           activeKey={activeTab || 'details'}

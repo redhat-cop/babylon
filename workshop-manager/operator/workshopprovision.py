@@ -7,6 +7,7 @@ import kopf
 import resourceclaim
 import resourceprovider
 import workshop as workshop_import
+from backfill import ClaimCounts, check_backfill_halt
 from babylon_async import BabylonApiException
 from cachedkopfobject import CachedKopfObject
 from kubernetes_asyncio.client.exceptions import \
@@ -568,11 +569,7 @@ class WorkshopProvision(CachedKopfObject):
     ):
         logger.debug(f"Manage ResourceClaims for {self}")
 
-        resource_claim_count = 0
-        provisioning_count = 0
-        failed_count = 0
-        active_count = 0
-        detached_count = 0
+        counts = ClaimCounts()
 
         async for resource_claim in self.list_resource_claims():
             await resource_claim.adjust_action_schedule_and_lifetime(
@@ -584,27 +581,50 @@ class WorkshopProvision(CachedKopfObject):
             # Don't count tenant cluster resourceclaims
             if resource_claim.is_tenant_cluster:
                 continue
-            resource_claim_count += 1
+            counts.resource_claim_count += 1
             if resource_claim.provision_complete:
                 if resource_claim.is_failed:
-                    failed_count += 1
+                    if resource_claim.deployer_job_launched:
+                        counts.failed_count += 1
+                    else:
+                        counts.add_pre_provision_failure(
+                            resource_claim.provision_failed_datetime
+                        )
                 else:
-                    active_count += 1
+                    counts.active_count += 1
             else:
-                provisioning_count += 1
+                counts.provisioning_count += 1
             if resource_claim.is_detached:
-                detached_count += 1
+                counts.detached_count += 1
+
+        backfill_halt = check_backfill_halt(
+            counts=counts,
+            count=self.count,
+            fail_percentage_threshold=OperatorRuntime.workshop_fail_percentage_threshold,
+            pre_provision_backoff_seconds=OperatorRuntime.workshop_pre_provision_failure_backoff_seconds,
+            now=datetime.now(timezone.utc),
+        )
+
+        previous_halt = (self.status or {}).get('backfillHalted')
+        new_halt = backfill_halt.as_status() if backfill_halt else None
+        if (previous_halt or {}).get('reason') != (new_halt or {}).get('reason'):
+            if backfill_halt:
+                logger.warning(f"Backfill halted for {self}: {backfill_halt.message}")
+            else:
+                logger.info(f"Backfill resumed for {self}")
 
         # Store counts in WorkshopProvision status
         # We don't know how many failed resourceclaims were deleted, so can't
         # accurately count retries
         await self.merge_patch_status(
             {
-                "resourceClaimCount": resource_claim_count,
-                "failedCount": failed_count,
-                "retryCount": failed_count,
-                "activeCount": active_count,
-                "provisioningCount": provisioning_count,
+                "resourceClaimCount": counts.resource_claim_count,
+                "failedCount": counts.failed_count,
+                "preProvisionFailedCount": counts.pre_provision_failed_count,
+                "retryCount": counts.failed_count,
+                "activeCount": counts.active_count,
+                "provisioningCount": counts.provisioning_count,
+                "backfillHalted": new_halt,
             }
         )
 
@@ -612,25 +632,23 @@ class WorkshopProvision(CachedKopfObject):
         if self.lifespan_start and self.lifespan_start > datetime.now(timezone.utc):
             return
 
-        # Do not start any provisions if failure threshold is exceeded
-        if self.count != 0:
-            if (
-                OperatorRuntime.workshop_fail_percentage_threshold
-                <= failed_count / self.count * 100
-            ):
-                return
+        # Do not start any provisions if the failure threshold is exceeded or
+        # backing off after a pre-provision failure
+        if backfill_halt:
+            return
 
         # Check TenantClusterPool capacity
         if (
             self.has_tenant_cluster_pools and
-            tenant_cluster_pool_capacity <= resource_claim_count - detached_count
+            tenant_cluster_pool_capacity <= counts.resource_claim_count - counts.detached_count
         ):
             return
 
-        # Start provisions up to count and within concurrency limit
+        # Start provisions up to count and within concurrency limit.
+        # Every failed ResourceClaim gets a replacement, whatever the kind of failure.
         if (
-            resource_claim_count < (self.count + failed_count)
-            and provisioning_count < self.concurrency
+            counts.resource_claim_count < (self.count + counts.failed_count)
+            and counts.provisioning_count < self.concurrency
         ):
             await self.create_resource_claim(logger=logger, workshop=workshop)
 

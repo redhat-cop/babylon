@@ -43,6 +43,12 @@ class Babylon():
     user_name_label = f"{babylon_domain}/user-name"
 
     selfpacedlab_fail_percentage_threshold = int(os.environ.get('SELFPACEDLAB_FAIL_PERCENTAGE_THRESHOLD', 60))
+    # Seconds to pause pool replenishment after a provision fails before its
+    # deployer job starts, such as a sandbox placement failure. These failures
+    # don't count toward the failure threshold. 0 disables the pause.
+    selfpacedlab_pre_provision_failure_backoff_seconds = int(
+        os.environ.get('SELFPACEDLAB_PRE_PROVISION_FAILURE_BACKOFF_SECONDS', 600)
+    )
     selfpacedlab_base_url = os.environ.get('SELFPACEDLAB_BASE_URL', '').rstrip('/')
 
     # Initialized on startup

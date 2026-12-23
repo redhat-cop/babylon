@@ -45,6 +45,12 @@ class OperatorRuntime:
     user_name_label = f"{babylon_domain}/user-name"
 
     workshop_fail_percentage_threshold = int(os.environ.get('WORKSHOP_FAIL_PERCENTAGE_THRESHOLD', 60))
+    # Seconds to pause backfill after a provision fails before its deployer job
+    # starts, such as a sandbox placement failure. These failures don't count
+    # toward the failure threshold. 0 disables the pause.
+    workshop_pre_provision_failure_backoff_seconds = int(
+        os.environ.get('WORKSHOP_PRE_PROVISION_FAILURE_BACKOFF_SECONDS', 600)
+    )
     workshop_base_url = os.environ.get('WORKSHOP_BASE_URL', '').rstrip('/')
 
     jira_base_url = os.environ.get('JIRA_BASE_URL', 'https://redhat.atlassian.net')

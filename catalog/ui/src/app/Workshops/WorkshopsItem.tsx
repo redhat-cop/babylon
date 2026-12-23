@@ -77,6 +77,7 @@ import {
   isWorkshopStarted,
 } from './workshops-utils';
 import Label from '@app/components/Label';
+import BackfillHaltedAlert from '@app/components/BackfillHaltedAlert';
 import LocalTimestamp from '@app/components/LocalTimestamp';
 import ProjectSelector from '@app/components/ProjectSelector';
 import ErrorBoundaryPage from '@app/components/ErrorBoundaryPage';
@@ -657,6 +658,11 @@ const WorkshopsItemComponent: React.FC<{
           <Alert variant="info" isInline title="Scheduled Ready Time">
             This workshop is scheduled to be ready by <LocalTimestamp timestamp={workshop.spec.lifespan.readyBy} />.
           </Alert>
+        </PageSection>
+      ) : null}
+      {workshop.status?.backfillHalted ? (
+        <PageSection hasBodyWrapper={false} key="backfill-halted-alert">
+          <BackfillHaltedAlert halts={workshop.status.backfillHalted} kind="workshop" />
         </PageSection>
       ) : null}
       <PageSection hasBodyWrapper={false} key="body" className="workshops-item__body">

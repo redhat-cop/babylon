@@ -355,13 +355,18 @@ class Workshop(CachedKopfObject):
 
         # Collect WorkshopProvision counts
         total_failed_count = 0
+        total_pre_provision_failed_count = 0
         total_active_count = 0
         total_retry_count = 0
         total_ordered_count = 0
+        backfill_halted = {}
 
         for workshop_provision in self.get_workshop_provisions():
             provision_status = workshop_provision.status or {}
             total_failed_count += provision_status.get('failedCount', 0)
+            total_pre_provision_failed_count += provision_status.get('preProvisionFailedCount', 0)
+            if provision_status.get('backfillHalted'):
+                backfill_halted[workshop_provision.name] = provision_status['backfillHalted']
             total_active_count += provision_status.get('activeCount', 0)
             total_retry_count += provision_status.get('retryCount', 0)
             total_ordered_count += workshop_provision.count
@@ -376,8 +381,21 @@ class Workshop(CachedKopfObject):
                 "provisionCount": {
                     "ordered": total_ordered_count,
                     "failed": total_failed_count,
+                    "preProvisionFailed": total_pre_provision_failed_count,
                     "active": total_active_count,
                     "retries": total_retry_count,
                 },
+                "backfillHalted": self.__backfill_halted_patch(backfill_halted),
             }
         )
+
+    def __backfill_halted_patch(self, backfill_halted: dict) -> dict|None:
+        """Build a merge patch for status.backfillHalted, keyed by WorkshopProvision name.
+        Entries for WorkshopProvisions that are no longer halted are set to None to remove them."""
+        if not backfill_halted:
+            return None
+        patch = dict(backfill_halted)
+        for name in (self.status or {}).get('backfillHalted') or {}:
+            if name not in patch:
+                patch[name] = None
+        return patch

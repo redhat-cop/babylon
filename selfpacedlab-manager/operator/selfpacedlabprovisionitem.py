@@ -9,6 +9,7 @@ import resourceclaim
 import resourceprovider
 import selfpacedlab as selfpacedlab_import
 from babylon import Babylon
+from backfill import ClaimCounts, check_backfill_halt
 from cachedkopfobject import CachedKopfObject
 
 
@@ -324,37 +325,54 @@ class SelfPacedLabProvisionItem(CachedKopfObject):
 
         now = datetime.now(timezone.utc)
 
-        unclaimed_ready_count = 0
-        provisioning_count = 0
-        assigned_count = 0
-        failed_count = 0
+        counts = ClaimCounts()
 
         async for resource_claim_obj in self.list_resource_claims():
             is_assigned = resource_claim_obj.labels.get(Babylon.selfpacedlab_assigned_label) == 'true'
 
             if is_assigned:
-                assigned_count += 1
-                continue
-
-            if not resource_claim_obj.provision_complete:
-                if resource_claim_obj.is_failed:
-                    failed_count += 1
-                else:
-                    provisioning_count += 1
+                counts.assigned_count += 1
                 continue
 
             if resource_claim_obj.is_failed:
-                failed_count += 1
+                if resource_claim_obj.deployer_job_launched:
+                    counts.failed_count += 1
+                else:
+                    counts.add_pre_provision_failure(
+                        resource_claim_obj.provision_failed_datetime
+                    )
                 continue
 
-            unclaimed_ready_count += 1
+            if not resource_claim_obj.provision_complete:
+                counts.provisioning_count += 1
+                continue
+
+            counts.ready_count += 1
+
+        backfill_halt = check_backfill_halt(
+            counts=counts,
+            pool_size=self.pool_size,
+            fail_percentage_threshold=Babylon.selfpacedlab_fail_percentage_threshold,
+            pre_provision_backoff_seconds=Babylon.selfpacedlab_pre_provision_failure_backoff_seconds,
+            now=now,
+        )
+
+        previous_halt = (self.status or {}).get('backfillHalted')
+        new_halt = backfill_halt.as_status() if backfill_halt else None
+        if (previous_halt or {}).get('reason') != (new_halt or {}).get('reason'):
+            if backfill_halt:
+                logger.warning(f"Pool replenishment halted for {self}: {backfill_halt.message}")
+            else:
+                logger.info(f"Pool replenishment resumed for {self}")
 
         await self.merge_patch_status(
             {
-                "readyCount": unclaimed_ready_count,
-                "provisioningCount": provisioning_count,
-                "assignedCount": assigned_count,
-                "failedCount": failed_count,
+                "readyCount": counts.ready_count,
+                "provisioningCount": counts.provisioning_count,
+                "assignedCount": counts.assigned_count,
+                "failedCount": counts.failed_count,
+                "preProvisionFailedCount": counts.pre_provision_failed_count,
+                "backfillHalted": new_halt,
             }
         )
 
@@ -362,22 +380,15 @@ class SelfPacedLabProvisionItem(CachedKopfObject):
         if lab.lifespan_start and lab.lifespan_start > now:
             return
 
-        # Do not provision if failure threshold is exceeded
-        total_attempted = unclaimed_ready_count + provisioning_count + assigned_count + failed_count
-        if total_attempted > 0:
-            if (
-                Babylon.selfpacedlab_fail_percentage_threshold
-                <= failed_count / total_attempted * 100
-            ):
-                logger.warning(
-                    f"Failure threshold exceeded for {self}: "
-                    f"{failed_count}/{total_attempted} failed"
-                )
-                return
+        # Do not provision if the failure threshold is exceeded or backing off
+        # after a pre-provision failure
+        if backfill_halt:
+            return
 
         # Replenish pool: ensure unclaimed_ready + provisioning >= pool_size
+        provisioning_count = counts.provisioning_count
         while (
-            unclaimed_ready_count + provisioning_count < self.pool_size
+            counts.ready_count + provisioning_count < self.pool_size
             and provisioning_count < self.concurrency
         ):
             await self.create_resource_claim(logger=logger, lab=lab)

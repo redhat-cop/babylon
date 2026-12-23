@@ -127,6 +127,23 @@ spec:
             type: object
             x-kubernetes-preserve-unknown-fields: true
             properties:
+              backfillHalted:
+                description: >-
+                  WorkshopProvisions that have stopped creating replacement
+                  ResourceClaims, keyed by WorkshopProvision name.
+                type: object
+                additionalProperties:
+                  type: object
+                  properties:
+                    reason:
+                      description: >-
+                        FailureThreshold when too many provisions failed after their deployer
+                        job ran, or PreProvisionFailureBackoff while pausing after a provision
+                        failed before its deployer job started.
+                      type: string
+                    message:
+                      description: Human readable explanation.
+                      type: string
               diffBase:
                 description: Kopf diffbase
                 type: string
@@ -138,6 +155,11 @@ spec:
                     type: integer
                   failed:
                     description: Number of provisions that have failed.
+                    type: integer
+                  preProvisionFailed:
+                    description: >-
+                      Number of failed provisions where no deployer job was launched,
+                      such as sandbox placement failures.
                     type: integer
                   active:
                     description: Number of provisions that are active.
