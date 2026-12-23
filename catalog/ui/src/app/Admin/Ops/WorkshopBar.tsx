@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Checkbox, Tooltip } from '@patternfly/react-core';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 import type { Workshop, WorkshopWithResourceClaims, MultiWorkshop } from '@app/types';
 import { displayName, BABYLON_DOMAIN, getStageFromK8sObject } from '@app/util';
 import { dateUrgency, relativeTime } from '../Ops';
@@ -23,9 +24,7 @@ export interface WorkshopBarProps {
   getProvisionProgress: (ws: Workshop) => ProvisionProgress | null;
   getCurrentCount: (ws: Workshop) => number | null;
   getCluster?: (ws: Workshop) => string | null;
-  getClusterInfo?: (
-    ws: Workshop,
-  ) => {
+  getClusterInfo?: (ws: Workshop) => {
     poolName: string;
     poolNamespace: string;
     clusterName: string;
@@ -333,7 +332,10 @@ export const WorkshopBar: React.FC<WorkshopBarProps> = ({
             <tr>
               <td>Password</td>
               <td>
-                <code className="timeline-tooltip-password">{workshop.spec.accessPassword}</code>
+                <span className="timeline-tooltip-password-copy">
+                  <code className="timeline-tooltip-password">{workshop.spec.accessPassword}</code>
+                  <CopyToClipboard text={workshop.spec.accessPassword} label="Copy access password" variant="icon" />
+                </span>
               </td>
             </tr>
           )}
@@ -375,6 +377,16 @@ export const WorkshopBar: React.FC<WorkshopBarProps> = ({
         <span className="timeline-bar__name">{name}</span>
 
         <span className="timeline-bar__details">
+          {workshop.spec?.accessPassword && (
+            <span className="timeline-bar__badge timeline-bar__badge--copy">
+              <CopyToClipboard
+                text={workshop.spec.accessPassword}
+                label={`Copy password for ${name}`}
+                variant="icon"
+                className="timeline-bar__copy-button"
+              />
+            </span>
+          )}
           {soundcheckBadge && (
             <a
               href={soundcheckBadge.href}

@@ -117,6 +117,7 @@ import { isWorkshopLocked } from '@app/Workshops/workshops-utils';
 import { COMMON_TIMEZONES, getBrowserTimezone } from '@app/components/timezones';
 import WorkshopStatus from '@app/Workshops/WorkshopStatus';
 import ProjectSelector from '@app/components/ProjectSelector';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 import useSession from '@app/utils/useSession';
 import { Calendar } from 'react-big-calendar';
 import {
@@ -4728,6 +4729,7 @@ const Ops: React.FC = () => {
                             grpClusterInfo = getWorkshopClusterInfo(ws);
                           }
                         }
+                        const grpSinglePassword = grpPasswords.size === 1 ? Array.from(grpPasswords.values())[0] : null;
 
                         const stageColor =
                           firstStage === 'dev'
@@ -4994,25 +4996,33 @@ const Ops: React.FC = () => {
                             </td>
                             <td>
                               {isMultiAsset && grpPasswords.size > 1 ? (
-                                showPasswords ? (
-                                  <span className="ops-password-multi">
-                                    {Array.from(grpPasswords.entries()).map(([k, v]) => (
-                                      <span key={k}>
+                                <span className="ops-password-multi">
+                                  {Array.from(grpPasswords.entries()).map(([k, v]) => (
+                                    <span key={k} className="ops-copy-value">
+                                      {showPasswords ? (
                                         <code className="ops-password">
                                           {k}: {v}
                                         </code>
-                                      </span>
-                                    ))}
-                                  </span>
-                                ) : (
-                                  <span className="ops-password-hidden">••• ({grpPasswords.size} passwords)</span>
-                                )
-                              ) : grpPasswords.size === 1 ? (
-                                showPasswords ? (
-                                  <code className="ops-password">{Array.from(grpPasswords.values())[0]}</code>
-                                ) : (
-                                  <span className="ops-password-hidden">••••••••</span>
-                                )
+                                      ) : (
+                                        <span className="ops-password-hidden">{k}: •••</span>
+                                      )}
+                                      <CopyToClipboard text={v} label={`Copy password for ${k}`} variant="icon" />
+                                    </span>
+                                  ))}
+                                </span>
+                              ) : grpSinglePassword !== null ? (
+                                <span className="ops-copy-value">
+                                  {showPasswords ? (
+                                    <code className="ops-password">{grpSinglePassword}</code>
+                                  ) : (
+                                    <span className="ops-password-hidden">••••••••</span>
+                                  )}
+                                  <CopyToClipboard
+                                    text={grpSinglePassword}
+                                    label="Copy access password"
+                                    variant="icon"
+                                  />
+                                </span>
                               ) : (
                                 <span className="ops-muted">None</span>
                               )}
@@ -5032,15 +5042,18 @@ const Ops: React.FC = () => {
                                   Event page
                                 </a>
                               ) : grpUrls.length > 0 ? (
-                                <a
-                                  href={grpUrls[0].url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="ops-ws-link"
-                                >
-                                  <ExternalLinkAltIcon style={{ marginRight: 4 }} />
-                                  {grpUrls[0].id}
-                                </a>
+                                <span className="ops-copy-value">
+                                  <a
+                                    href={grpUrls[0].url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ops-ws-link"
+                                  >
+                                    <ExternalLinkAltIcon style={{ marginRight: 4 }} />
+                                    {grpUrls[0].id}
+                                  </a>
+                                  <CopyToClipboard text={grpUrls[0].url} label="Copy workshop URL" variant="icon" />
+                                </span>
                               ) : (
                                 <span className="ops-muted">&mdash;</span>
                               )}
@@ -5277,11 +5290,14 @@ const Ops: React.FC = () => {
                               </td>
                               <td>
                                 {password ? (
-                                  showPasswords ? (
-                                    <code className="ops-password">{password}</code>
-                                  ) : (
-                                    <span className="ops-password-hidden">••••••••</span>
-                                  )
+                                  <span className="ops-copy-value">
+                                    {showPasswords ? (
+                                      <code className="ops-password">{password}</code>
+                                    ) : (
+                                      <span className="ops-password-hidden">••••••••</span>
+                                    )}
+                                    <CopyToClipboard text={password} label="Copy access password" variant="icon" />
+                                  </span>
                                 ) : (
                                   <span className="ops-muted">None</span>
                                 )}
@@ -5290,15 +5306,18 @@ const Ops: React.FC = () => {
                               <td>{renderDestroyCell(ws.spec?.lifespan?.end)}</td>
                               <td>
                                 {workshopUrl ? (
-                                  <a
-                                    href={workshopUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="ops-ws-link"
-                                  >
-                                    <ExternalLinkAltIcon style={{ marginRight: 4 }} />
-                                    {workshopId}
-                                  </a>
+                                  <span className="ops-copy-value">
+                                    <a
+                                      href={workshopUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="ops-ws-link"
+                                    >
+                                      <ExternalLinkAltIcon style={{ marginRight: 4 }} />
+                                      {workshopId}
+                                    </a>
+                                    <CopyToClipboard text={workshopUrl} label="Copy workshop URL" variant="icon" />
+                                  </span>
                                 ) : (
                                   <span className="ops-muted">&mdash;</span>
                                 )}

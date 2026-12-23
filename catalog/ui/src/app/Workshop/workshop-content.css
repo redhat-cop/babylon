@@ -71,6 +71,17 @@
   text-decoration: underline;
 }
 
+/* ── Copyable values ── */
+.workshop-content__copy-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.workshop-content__copy-data {
+  margin-bottom: var(--pf-t--global--spacer--md);
+}
+
 /* ── Preformatted ── */
 .workshop-content__pre {
   font-family: 'Red Hat Mono', 'Liberation Mono', monospace;

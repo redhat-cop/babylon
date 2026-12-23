@@ -1,7 +1,7 @@
 import React from 'react';
 import { createMemoryHistory } from 'history';
 import { fetcher } from '@app/api';
-import { render, fireEvent, waitFor, generateSession } from '../utils/test-utils';
+import { act, render, fireEvent, waitFor, generateSession } from '../utils/test-utils';
 import CatalogItemForm from './CatalogItemForm';
 import catalogItemObj from '../__mocks__/catalogItem.json';
 import userEvent from '@testing-library/user-event';
@@ -389,6 +389,26 @@ describe('CatalogItemForm Component', () => {
 
       fireEvent.change(selector, { target: { value: 'pool-one' } });
       expect((selector as HTMLSelectElement).value).toBe('pool-one');
+    });
+
+    test('copies the generated workshop access password', async () => {
+      const writeText = jest.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      const { getByLabelText, getByRole } = await render(<CatalogItemForm />);
+
+      const workshopSwitch = await waitFor(() => getByLabelText('Enable workshop user interface'));
+      if (!(workshopSwitch as HTMLInputElement).checked) {
+        fireEvent.click(workshopSwitch);
+      }
+      const passwordInput = await waitFor(() => getByLabelText('Password'));
+      fireEvent.change(passwordInput, { target: { value: 'generated-pw' } });
+
+      const copyButton = getByRole('button', { name: 'Copy access password' });
+      await act(async () => {
+        fireEvent.click(copyButton);
+      });
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith('generated-pw'));
     });
   });
 });

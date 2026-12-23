@@ -83,6 +83,7 @@ import useInterfaceConfig from '@app/utils/useInterfaceConfig';
 import useSystemStatus from '@app/utils/useSystemStatus';
 import UserDisabledModal from '@app/components/UserDisabledModal';
 import ResourcePoolSelector from '@app/components/ResourcePoolSelector';
+import CopyToClipboard from '@app/components/CopyToClipboard';
 import { IdempotencyKeys, submitCatalogItemOrder, toOrderApiError } from '@app/CatalogItemOrders/catalog-item-order-api';
 import { buildOrderSubmission, orderErrorTitle, placingPagePath, usesOrderApi } from '@app/CatalogItemOrders/order-utils';
 
@@ -1200,6 +1201,11 @@ const CatalogItemFormData: React.FC<{ catalogItemName: string; catalogNamespaceN
                         dispatchFormState({ type: 'workshop', workshop: { ...formState.workshop, accessPassword: v } })
                       }
                       value={formState.workshop.accessPassword}
+                    />
+                    <CopyToClipboard
+                      text={formState.workshop.accessPassword}
+                      label="Copy access password"
+                      variant="icon"
                     />
                     <Tooltip
                       position="right"
