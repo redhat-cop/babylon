@@ -76,8 +76,9 @@ spec:
                 description: >-
                   Number of unused ResourceClaims to keep ready in the warm pool at all times.
                   When a user claims an instance, a new one is provisioned to maintain this count.
+                  Set to 0 to stop replenishing the pool without deleting the lab.
                 type: integer
-                minimum: 1
+                minimum: 0
               selfPacedLabName:
                 description: >-
                   SelfPacedLab name reference.

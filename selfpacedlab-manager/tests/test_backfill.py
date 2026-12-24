@@ -42,6 +42,12 @@ class TestCheckBackfillHalt(unittest.TestCase):
         counts = ClaimCounts(ready_count=6, provisioning_count=4, failed_count=50)
         self.assertIsNone(_halt(counts))
 
+    def test_zero_pool_size_is_full_and_not_halted(self):
+        # poolSize 0 turns replenishment off: the pool is always full, so the
+        # failure threshold is never consulted.
+        counts = ClaimCounts(assigned_count=3, failed_count=50)
+        self.assertIsNone(_halt(counts, pool_size=0))
+
     def test_provision_failures_at_threshold_halt(self):
         # 6 failed out of 10 attempted = 60%
         counts = ClaimCounts(ready_count=2, assigned_count=2, failed_count=6)
