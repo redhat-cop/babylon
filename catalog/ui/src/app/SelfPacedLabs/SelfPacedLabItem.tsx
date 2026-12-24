@@ -135,6 +135,9 @@ const SelfPacedLabItemComponent: React.FC<{
   const [modalSchedule, openModalSchedule] = useModal();
   const [scheduleAction, setScheduleAction] = useState<ModalAction>('scheduleDelete');
   const [userRegistrationSelectIsOpen, setUserRegistrationSelectIsOpen] = useState(false);
+  // Pool size save errors, keyed by provision item name. The reset counter
+  // remounts the input so it drops the rejected value and shows the saved one.
+  const [poolSizeErrors, setPoolSizeErrors] = useState<Record<string, { message: string; reset: number }>>({});
   const [modalEditSalesforce, setModalEditSalesforce] = useState(false);
   const [modalDeleteRC, openModalDeleteRC] = useModal();
   const [deleteTargetRCs, setDeleteTargetRCs] = useState<ResourceClaim[]>([]);
@@ -985,6 +988,7 @@ const SelfPacedLabItemComponent: React.FC<{
                       <DescriptionListTerm>Pool Size</DescriptionListTerm>
                       <DescriptionListDescription>
                         <PatientNumberInput
+                          key={`pool-size-${poolSizeErrors[item.metadata.name]?.reset ?? 0}`}
                           min={0}
                           max={200}
                           adminModifier={true}
@@ -993,7 +997,25 @@ const SelfPacedLabItemComponent: React.FC<{
                               name: item.metadata.name,
                               namespace: item.metadata.namespace,
                               patch: { spec: { poolSize: value } },
-                            }).then(() => mutateSelfPacedLabProvisionItems())
+                            })
+                              .then(() => {
+                                setPoolSizeErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next[item.metadata.name];
+                                  return next;
+                                });
+                                return mutateSelfPacedLabProvisionItems();
+                              })
+                              .catch((error: unknown) => {
+                                setPoolSizeErrors((prev) => ({
+                                  ...prev,
+                                  [item.metadata.name]: {
+                                    message: `Pool size was not saved: ${error instanceof Error ? error.message : String(error)}`,
+                                    reset: (prev[item.metadata.name]?.reset ?? 0) + 1,
+                                  },
+                                }));
+                                return mutateSelfPacedLabProvisionItems();
+                              })
                           }
                           value={item.spec.poolSize}
                           style={{ paddingRight: 'var(--pf-t--global--spacer--md)' }}
@@ -1007,6 +1029,15 @@ const SelfPacedLabItemComponent: React.FC<{
                             className="tooltip-icon-only"
                           />
                         </Tooltip>
+                        {poolSizeErrors[item.metadata.name] ? (
+                          <Alert
+                            variant="danger"
+                            isInline
+                            isPlain
+                            title={poolSizeErrors[item.metadata.name].message}
+                            style={{ marginTop: 'var(--pf-t--global--spacer--sm)' }}
+                          />
+                        ) : null}
                       </DescriptionListDescription>
                     </DescriptionListGroup>
                     {isAdmin ? (
