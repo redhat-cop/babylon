@@ -193,6 +193,28 @@ const Navigation: React.FC = () => {
           AnarchySubjects
         </NavLink>
       </NavItem>
+      {incidents_enabled ? (
+        <NavItem>
+          <ExactNavLink className={locationStartsWith('/admin/incidents') ? 'pf-m-current' : ''} to="/admin/incidents">
+            Incidents
+          </ExactNavLink>
+        </NavItem>
+      ) : null}
+      <NavItem>
+        <ExactNavLink className={locationStartsWith('/admin/multiworkshops') ? 'pf-m-current' : ''} to="/admin/multiworkshops">
+          Multi-Workshops
+        </ExactNavLink>
+      </NavItem>
+      <NavItem>
+        <NavLink className={locationStartsWith('/admin/ops') ? 'pf-m-current' : ''} to="/admin/ops">
+          Ops Workshop Control
+        </NavLink>
+      </NavItem>
+      <NavItem>
+        <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
+          Order Approvals
+        </ExactNavLink>
+      </NavItem>
       {ratings_enabled ? (
         <NavItem>
           <NavLink className={locationStartsWith('/admin/ratings') ? 'pf-m-current' : ''} to="/admin/ratings">
@@ -229,44 +251,9 @@ const Navigation: React.FC = () => {
           ResourceProviders
         </NavLink>
       </NavItem>
-      {white_glove_enabled ? (
-        <NavItem>
-          <NavLink className={locationStartsWith('/admin/white-glove-requests') ? 'pf-m-current' : ''} to="/admin/white-glove-requests">
-            White Glove Requests
-          </NavLink>
-        </NavItem>
-      ) : null}
-      <NavItem>
-        <NavLink className={locationStartsWith('/admin/ops') ? 'pf-m-current' : ''} to="/admin/ops">
-          Ops Workshop Control
-        </NavLink>
-      </NavItem>
-      <NavItem>
-        <NavLink
-          className={locationStartsWith('/admin/tenantclusterpools') ? 'pf-m-current' : ''}
-          to="/admin/tenantclusterpools"
-        >
-          Tenant Cluster Pools
-        </NavLink>
-      </NavItem>
-      <NavItem>
-        <ExactNavLink className={locationStartsWith('/admin/workshops') ? 'pf-m-current' : ''} to="/admin/workshops">
-          Workshops
-        </ExactNavLink>
-      </NavItem>
       <NavItem>
         <ExactNavLink className={locationStartsWith('/admin/selfpacedlabs') ? 'pf-m-current' : ''} to="/admin/selfpacedlabs">
           Self-Paced Labs
-        </ExactNavLink>
-      </NavItem>
-      <NavItem>
-        <ExactNavLink className={locationStartsWith('/admin/multiworkshops') ? 'pf-m-current' : ''} to="/admin/multiworkshops">
-          Multi-Workshops
-        </ExactNavLink>
-      </NavItem>
-      <NavItem>
-        <ExactNavLink className={locationStartsWith('/admin/approvals') ? 'pf-m-current' : ''} to="/admin/approvals">
-          Order Approvals
         </ExactNavLink>
       </NavItem>
       <NavItem>
@@ -277,13 +264,26 @@ const Navigation: React.FC = () => {
           System Status
         </ExactNavLink>
       </NavItem>
-      {incidents_enabled ? (
+      <NavItem>
+        <NavLink
+          className={locationStartsWith('/admin/tenantclusterpools') ? 'pf-m-current' : ''}
+          to="/admin/tenantclusterpools"
+        >
+          Tenant Cluster Pools
+        </NavLink>
+      </NavItem>
+      {white_glove_enabled ? (
         <NavItem>
-          <ExactNavLink className={locationStartsWith('/admin/incidents') ? 'pf-m-current' : ''} to="/admin/incidents">
-            Incidents
-          </ExactNavLink>
+          <NavLink className={locationStartsWith('/admin/white-glove-requests') ? 'pf-m-current' : ''} to="/admin/white-glove-requests">
+            White Glove Requests
+          </NavLink>
         </NavItem>
       ) : null}
+      <NavItem>
+        <ExactNavLink className={locationStartsWith('/admin/workshops') ? 'pf-m-current' : ''} to="/admin/workshops">
+          Workshops
+        </ExactNavLink>
+      </NavItem>
     </NavExpandable>
   ) : null;
 
