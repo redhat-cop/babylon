@@ -44,7 +44,7 @@ jobs:
       with:
         image: ${{ env.IMAGE_NAME }}
         tags: ${{ steps.image_tags.outputs.IMAGE_TAGS }}
-        context: tenant-cluster-pool-manager
+        context: .
         containerfiles: tenant-cluster-pool-manager/Containerfile
 
     - name: Push image to registry

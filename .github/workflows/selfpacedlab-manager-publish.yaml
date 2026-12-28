@@ -37,7 +37,7 @@ jobs:
       with:
         image: ${{ env.IMAGE_NAME }}
         tags: ${{ steps.image_tags.outputs.IMAGE_TAGS }}
-        context: selfpacedlab-manager
+        context: .
         containerfiles: selfpacedlab-manager/Containerfile
 
     - name: Push image to registry

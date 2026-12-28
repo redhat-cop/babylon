@@ -44,7 +44,7 @@ jobs:
       with:
         image: ${{ env.IMAGE_NAME }}
         tags: ${{ steps.image_tags.outputs.IMAGE_TAGS }}
-        context: workshop-manager
+        context: .
         containerfiles: workshop-manager/Containerfile
 
     - name: Push image to registry

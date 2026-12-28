@@ -1,3 +1,23 @@
 = Workshop Provisioner
 
 Component to deploy services for workshops.
+
+== Development
+
+In order to develop this operator, follow these steps:
+
+1. Create a virtual environment with `python -m venv venv`.
+2. Activate the virtual environment with `source venv/bin/activate`.
+3. Install the dependencies with `pip install -r requirements.txt -r dev-requirements.txt`.
+4. Install the Python client with `pip install ../client/python/babylon_async`,
+as otherwise your IDE might complain about not being able to find the dependency.
+
+== Test it in Babydev
+
+You can test that the operator works by building it and deploying it in the
+Babydev cluster.
+
+1. Log into the `babydev` cluster.
+2. Change to the `babylon-workshop-manager` namespace.
+3. Run the build with from the repo root: `oc start-build babylon-workshop-manager --from-dir=. --follow --wait`
+4. Replace the running image with `oc set image deployment/babylon-workshop-manager workshop-manager=${IMAGE_FROM_LOCAL_REGISTRY}`

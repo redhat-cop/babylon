@@ -1,19 +1,25 @@
 FROM quay.io/redhat-cop/python-kopf-s2i:v1.37
 
+# Switch to the root user to be able to copy files wherever and change their
+# ownership to the non-root user.
 USER root
 
-COPY . /tmp/src
+# Copy the notifier's code.
+COPY 'notifier/'                    '/tmp/src'
+COPY 'client/python/babylon_async'  '/tmp/src/vendor/babylon_async'
 
-RUN dnf install -y ruby ruby-libs && \
+RUN dnf install --yes ruby ruby-libs && \
     gem install asciidoctor && \
-    rm -rf /tmp/src/.git* && \
-    chown -R 1001 /tmp/src && \
-    chgrp -R 0 /tmp/src && \
-    chmod -R g+w /tmp/src && \
-    cp -rp /tmp/src/.s2i/bin /tmp/scripts
+    chown --recursive 1001 /tmp/src && \
+    chgrp --recursive 0 /tmp/src && \
+    chmod --recursive g+w /tmp/src && \
+    cp --recursive --preserve '/tmp/src/.s2i/bin' '/tmp/scripts'
 
+# Make sure we are running it with the non-root user.
 USER 1001
 
-RUN /tmp/scripts/assemble
+RUN /tmp/scripts/assemble && \
+    pip install --no-cache-dir  '/opt/app-root/src/vendor/babylon_async' && \
+    rm --recursive --force      '/tmp/src'
 
 CMD ["/usr/libexec/s2i/run"]

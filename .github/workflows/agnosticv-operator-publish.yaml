@@ -44,7 +44,7 @@ jobs:
       with:
         image: ${{ env.IMAGE_NAME }}
         tags: ${{ steps.image_tags.outputs.IMAGE_TAGS }}
-        context: agnosticv-operator
+        context: .
         containerfiles: agnosticv-operator/Containerfile
 
     - name: Push image to registry

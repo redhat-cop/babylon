@@ -36,13 +36,12 @@ objects:
     resources: {}
     runPolicy: Serial
     source:
-      contextDir: notifier
       git:
         uri: ${GIT_REPO}
         ref: ${GIT_REF}
     strategy:
       type: Docker
       dockerStrategy:
-        dockerfilePath: Containerfile
+        dockerfilePath: notifier/Containerfile
         forcePull: true
     triggers: []
