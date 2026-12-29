@@ -69,7 +69,7 @@ importers:
         version: 6.7.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@reduxjs/toolkit':
         specifier: ^2.17.0
-        version: 2.17.0(@types/react@19.3.0)(react-redux@9.3.2(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
+        version: 2.17.0(@types/react@19.3.0)(react-redux@9.3.3(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
       dompurify:
         specifier: ^3.4.8
         version: 3.5.2
@@ -110,8 +110,8 @@ importers:
         specifier: ^6.1.7
         version: 6.1.7(@types/react@19.3.0)(react@19.3.0)
       react-redux:
-        specifier: ^9.3.2
-        version: 9.3.2(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1)
+        specifier: ^9.3.3
+        version: 9.3.3(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1)
       react-router-dom:
         specifier: ^7.18.8
         version: 7.18.8(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -4477,8 +4477,8 @@ packages:
       react: '>=16.3.0'
       react-dom: '>=16.3.0'
 
-  react-redux@9.3.2:
-    resolution: {integrity: sha512-epJxEu+axW2y3O8EwYmRoqYL9/rCc64hLuctha/jeuOIZZknev/n32liFE1gi3tOxJmZ9igUybStBNiNx/mCXg==}
+  react-redux@9.3.3:
+    resolution: {integrity: sha512-fP3qV5wbxt6frixn4FPlFrwNZU2fbw2c8L3Xu8p0dpmP+YM9JFG3/A+tFb2559t84ZWJRRBERG+y9Ck/pXE66A==}
     peerDependencies:
       '@types/react': ^18.2.25 || ^19
       react: ^18.0 || ^19
@@ -7328,7 +7328,7 @@ snapshots:
 
   '@preact/signals-core@1.15.0': {}
 
-  '@reduxjs/toolkit@2.17.0(@types/react@19.3.0)(react-redux@9.3.2(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)':
+  '@reduxjs/toolkit@2.17.0(@types/react@19.3.0)(react-redux@9.3.3(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1))(react@19.3.0)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@standard-schema/utils': 0.3.0
@@ -7339,7 +7339,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
       react: 19.3.0
-      react-redux: 9.3.2(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1)
+      react-redux: 9.3.3(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1)
 
   '@restart/hooks@0.4.16(react@19.3.0)':
     dependencies:
@@ -10099,7 +10099,7 @@ snapshots:
       uncontrollable: 7.2.1(react@19.3.0)
       warning: 4.0.3
 
-  react-redux@9.3.2(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1):
+  react-redux@9.3.3(@types/react@19.3.0)(react@19.3.0)(redux@5.0.1):
     dependencies:
       react: 19.3.0
     optionalDependencies:
