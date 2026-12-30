@@ -95,8 +95,8 @@ importers:
         specifier: ^0.58.0
         version: 0.58.0
       parse-duration:
-        specifier: ^2.2.0
-        version: 2.2.0
+        specifier: ^2.3.0
+        version: 2.3.0
       react:
         specifier: ^19.3.0
         version: 19.3.0
@@ -4239,8 +4239,8 @@ packages:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
 
-  parse-duration@2.2.0:
-    resolution: {integrity: sha512-4wbsKrW1TKF15ylX+2zj4H0ZMvxxq30TdB7CLj1aJ3M7LXhHU+sYzQsjZ7Im1tyzX7V4w+O/C8FpRE5l2wdHew==}
+  parse-duration@2.3.0:
+    resolution: {integrity: sha512-e0DEZ7AzL5LE2DKqe/1XYpJo0efWfYJCoof5rc0MPKBYkCEpTTmC4n15Y5oLNydHsG9wWYEQMs04+y+2VZHjkw==}
 
   parse-json@5.2.0:
     resolution: {integrity: sha512-ayCKvm/phCGxOkYRSCM82iDwct8/EonSEgCSxWxD7ve6jHggsFl4fZVQBPRNgQoKiuV/odhFrGzQXZwbifC8Rg==}
@@ -9789,7 +9789,7 @@ snapshots:
     dependencies:
       callsites: 3.1.0
 
-  parse-duration@2.2.0: {}
+  parse-duration@2.3.0: {}
 
   parse-json@5.2.0:
     dependencies:
