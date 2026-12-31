@@ -885,7 +885,7 @@ const ServicesItemComponent: React.FC<{
   }
 
   async function onModalScheduleAction(date: Date) {
-    let resourceClaimUpdate = null;
+    let resourceClaimUpdate;
     if (modalState.action === 'retirement') {
       resourceClaimUpdate = await setLifespanEndForResourceClaim(resourceClaim, date);
     } else if (modalState.action === 'start') {

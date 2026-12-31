@@ -409,13 +409,13 @@ export function CSVToArray(strData: string, strDelimiter = ','): string[][] {
     'gi',
   );
   const arrData: string[][] = [[]];
-  let arrMatches = null;
+  let arrMatches: RegExpExecArray | null;
   while ((arrMatches = objPattern.exec(strData))) {
     const strMatchedDelimiter = arrMatches[1];
     if (strMatchedDelimiter.length && strMatchedDelimiter !== strDelimiter) {
       arrData.push([]);
     }
-    let strMatchedValue: Nullable<string> = null;
+    let strMatchedValue: Nullable<string>;
     if (arrMatches[2]) {
       strMatchedValue = arrMatches[2].replace(new RegExp('""', 'g'), '"');
     } else {
