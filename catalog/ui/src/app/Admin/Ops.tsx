@@ -112,6 +112,8 @@ import {
   getStageFromK8sObject,
   getWhiteGloved,
   namespaceToServiceNamespaceMapper,
+  arrayToCSV,
+  downloadCSV,
 } from '@app/util';
 import { isWorkshopLocked } from '@app/Workshops/workshops-utils';
 import { COMMON_TIMEZONES, getBrowserTimezone } from '@app/components/timezones';
@@ -1749,10 +1751,6 @@ const Ops: React.FC = () => {
   // ---------- CSV download ----------
 
   const handleDownloadCSV = useCallback(() => {
-    const csvEsc = (v: string) => {
-      if (v.includes(',') || v.includes('"') || v.includes('\n')) return `"${v.replace(/"/g, '""')}"`;
-      return v;
-    };
     const fmtDateCSV = (iso?: string) => {
       if (!iso) return '';
       const d = new Date(iso);
@@ -1833,15 +1831,8 @@ const Ops: React.FC = () => {
       }
     }
 
-    const csv = [header, ...rows].map((r) => r.map(csvEsc).join(',')).join('\n');
-    const url = window.URL.createObjectURL(new Blob([csv], { type: 'text/plain' }));
-    const link = document.createElement('a');
-    link.style.display = 'none';
     const ts = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `workshops-${namespace || 'multi'}-${ts}.csv`);
-    document.body.appendChild(link);
-    link.click();
+    downloadCSV(arrayToCSV([header, ...rows]), `workshops-${namespace || 'multi'}-${ts}.csv`);
   }, [workshopGroups, timezone, namespace, getProvisionProgress, getSeats]);
 
   // ---------- Handlers ----------
