@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, waitFor, fireEvent, generateSession } from '../utils/test-utils';
-import Catalog, { filterCatalogItemByLabels } from './Catalog';
-import { BABYLON_DOMAIN } from '@app/util';
+import Catalog, { catalogItemsToCSV, filterCatalogItemByLabels } from './Catalog';
+import { BABYLON_DOMAIN, GPTE_DOMAIN } from '@app/util';
 import catalogItemsObj from '../__mocks__/catalogItems.json';
 import type { CatalogItem } from '@app/types';
 
@@ -90,5 +90,36 @@ describe('Technical Decision Point filtering', () => {
     expect(filterCatalogItemByLabels(catalogItem, { technical_decision_point: ['other'] })).toBe(false);
     expect(filterCatalogItemByLabels(item({}), { technical_decision_point: ['automation'] })).toBe(false);
     expect(filterCatalogItemByLabels(item({}), {})).toBe(true);
+  });
+});
+
+describe('catalogItemsToCSV', () => {
+  const item = (name: string, annotations: Record<string, string>, labels: Record<string, string>) =>
+    ({
+      ...catalogItemsObj.items[0],
+      metadata: { ...catalogItemsObj.items[0].metadata, name, namespace: 'babylon-catalog-test', annotations, labels },
+    }) as CatalogItem;
+
+  test('writes one column per visible annotation and label, blank when an item lacks it', () => {
+    const csv = catalogItemsToCSV([
+      item(
+        'first',
+        { [`${BABYLON_DOMAIN}/description`]: 'Has "quotes", commas', [`${BABYLON_DOMAIN}/ops`]: 'hidden' },
+        { [`${BABYLON_DOMAIN}/Product`]: 'RHEL', 'other.example.com/ignored': 'x' },
+      ),
+      item('second', {}, { [`${GPTE_DOMAIN}/asset_uuid`]: 'abc' }),
+    ]);
+
+    expect(csv).toBe(
+      [
+        '"Name","Catalog","Description","Product","Asset uuid"',
+        '"first","babylon-catalog-test","Has ""quotes"", commas","RHEL",""',
+        '"second","babylon-catalog-test","","","abc"',
+      ].join('\n'),
+    );
+  });
+
+  test('writes only the header columns when there are no items', () => {
+    expect(catalogItemsToCSV([])).toBe('"Name","Catalog"');
   });
 });

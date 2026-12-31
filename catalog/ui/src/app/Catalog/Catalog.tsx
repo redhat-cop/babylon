@@ -32,7 +32,6 @@ import ListIcon from '@patternfly/react-icons/dist/js/icons/list-icon';
 import ThIcon from '@patternfly/react-icons/dist/js/icons/th-icon';
 import TimesIcon from '@patternfly/react-icons/dist/js/icons/times-icon';
 import useSWRImmutable from 'swr/immutable';
-import { AsyncParser } from 'json2csv';
 import { apiPaths, fetcher, fetcherItemsInAllPages } from '@app/api';
 import type { Bookmark, BookmarkList, CatalogItem, CatalogItemIncidents } from '@app/types';
 import useSession from '@app/utils/useSession';
@@ -46,6 +45,8 @@ import {
   CATALOG_MANAGER_DOMAIN,
   GPTE_DOMAIN,
   getStageFromK8sObject,
+  arrayToCSV,
+  downloadCSV,
 } from '@app/util';
 import LoadingIcon from '@app/components/LoadingIcon';
 import Footer from '@app/components/Footer';
@@ -74,9 +75,9 @@ import './catalog.css';
 import IncidentsBanner from '@app/components/IncidentsBanner';
 import useInterfaceConfig from '@app/utils/useInterfaceConfig';
 
-function handleExportCsv(catalogItems: CatalogItem[]) {
-  const annotations = [];
-  const labels = [];
+export function catalogItemsToCSV(catalogItems: CatalogItem[]): string {
+  const annotations: string[] = [];
+  const labels: string[] = [];
   catalogItems.forEach((ci) => {
     for (const annotation of Object.keys(ci.metadata.annotations || [])) {
       if (
@@ -96,54 +97,29 @@ function handleExportCsv(catalogItems: CatalogItem[]) {
     }
   });
 
-  const fields = [
-    {
-      label: 'Name',
-      value: 'metadata.name',
-      default: '',
-    },
-    {
-      label: 'Catalog',
-      value: 'metadata.namespace',
-      default: '',
-    },
-  ];
-  for (const annotation of annotations) {
-    fields.push({
-      label: formatString(annotation.substring(BABYLON_DOMAIN.length + 1)),
-      value: `metadata.annotations.["${annotation}"]`,
-      default: '',
-    });
-  }
-  for (const label of labels) {
-    fields.push({
-      label: formatString(
+  const header = [
+    'Name',
+    'Catalog',
+    ...annotations.map((annotation) => formatString(annotation.substring(BABYLON_DOMAIN.length + 1))),
+    ...labels.map((label) =>
+      formatString(
         label.startsWith(BABYLON_DOMAIN + '/')
           ? label.substring(BABYLON_DOMAIN.length + 1)
           : label.substring(GPTE_DOMAIN.length + 1),
       ),
-      value: `metadata.labels.["${label}"]`,
-      default: '',
-    });
-  }
-  const opts = { fields };
-  const transformOpts = { objectMode: true };
-  const asyncParser = new AsyncParser(opts, transformOpts);
+    ),
+  ];
+  const rows = catalogItems.map((ci) => [
+    ci.metadata.name,
+    ci.metadata.namespace,
+    ...annotations.map((annotation) => ci.metadata.annotations?.[annotation]),
+    ...labels.map((label) => ci.metadata.labels?.[label]),
+  ]);
+  return arrayToCSV([header, ...rows]);
+}
 
-  let csv = '';
-  asyncParser.processor
-    .on('data', (chunk) => (csv += chunk.toString()))
-    .on('end', () => {
-      const url = window.URL.createObjectURL(new Blob([csv], { type: 'text/plain' }));
-      const link = document.createElement('a');
-      link.style.display = 'none';
-      link.setAttribute('href', url);
-      link.setAttribute('download', 'demo-redhat-catalog.csv');
-      document.body.appendChild(link);
-      link.click();
-    });
-  catalogItems.forEach((ci) => asyncParser.input.push(ci));
-  asyncParser.input.push(null);
+function handleExportCsv(catalogItems: CatalogItem[]) {
+  downloadCSV(catalogItemsToCSV(catalogItems), 'demo-redhat-catalog.csv');
 }
 
 function filterCatalogItemByAccessControl(catalogItem: CatalogItem, userGroups: string[], isAdmin: boolean) {

@@ -426,6 +426,21 @@ export function CSVToArray(strData: string, strDelimiter = ','): string[][] {
   return arrData;
 }
 
+/** Serialize rows to RFC 4180 CSV. Every field is quoted; embedded quotes are doubled. */
+export function arrayToCSV(rows: (string | null | undefined)[][]): string {
+  return rows.map((row) => row.map((value) => `"${(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+
+export function downloadCSV(csv: string, filename: string): void {
+  const url = window.URL.createObjectURL(new Blob([csv], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.style.display = 'none';
+  link.setAttribute('href', url);
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+}
+
 export function canExecuteAction(
   anarchySubject: AnarchySubject,
   action: 'start' | 'stop' | 'status' | 'provision' | 'destroy',
