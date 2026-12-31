@@ -2298,7 +2298,7 @@ export async function scheduleStopResourceClaim(resourceClaim: ResourceClaim, da
 export async function scheduleStopForAllResourcesInResourceClaim(resourceClaim: ResourceClaim, date: Date) {
   const stopTimestamp = dateToApiString(date);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let patch: any = {};
+  let patch: any;
   if (resourceClaim.spec?.provider?.parameterValues?.['stop_timestamp']) {
     patch = {
       spec: {

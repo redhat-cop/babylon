@@ -230,7 +230,7 @@ const CatalogItemDetails: React.FC<{ catalogItem: CatalogItem; onClose: () => vo
       return null;
     }
     setIsLoadingFavorites(true);
-    let fav = null;
+    let fav;
     if (isFavorite) {
       fav = await fetcher(apiPaths.FAVORITES_DELETE({ asset_uuid }), {
         method: 'DELETE',

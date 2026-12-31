@@ -51,7 +51,7 @@ const ServicesScheduleAction: React.FC<{
   useEffect(() => setTitle(`${displayName(resourceClaim || workshop)}`), [setTitle, resourceClaim, workshop]);
 
   const actionLabel = action === 'retirement' ? 'Auto-destroy' : action === 'start' ? 'Start' : 'Auto-stop';
-  let maxDate = null;
+  let maxDate: number | null;
   if (action === 'retirement') {
     maxDate = resourceClaim
       ? Math.min(
